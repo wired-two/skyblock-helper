@@ -16,6 +16,11 @@ public final class Fmt {
         return (v < 0 ? "-" : "") + s;
     }
 
+    /** Mengen: unter 1000 als ganze Zahl, darueber kompakt (1.2k, 3.4M). */
+    public static String amount(double v) {
+        return Math.abs(v) < 1000 ? String.valueOf(Math.round(v)) : coins(v);
+    }
+
     public static String num(double v) {
         return String.format(Locale.GERMANY, "%,.0f", v);
     }

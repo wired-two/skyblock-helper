@@ -5,7 +5,7 @@ und zeigt dir die profitabelsten Möglichkeiten in einem übersichtlichen Menü 
 
 | Tab | Was er zeigt |
 |---|---|
-| **Fusion** | Profit deiner Shard-Fusion-Rezepte (Kosten der Zutaten gegen den Wert des Ergebnisses, nach Steuer). Ohne Rezepte siehst du eine Preisliste aller Shards. |
+| **Fusion** | Profitabelste Shard-Fusionen, automatisch aus allen ~130.000 Fusionen von [SkyShards](https://skyshards.com) berechnet: pro Ergebnis-Shard das profitabelste Input-Paar. |
 | **Bazaar** | Spread-Flips: Buy Order setzen und mit einem Sell Offer weiterverkaufen. |
 | **Craft** | Craft- und Forge-Rezepte, deren Zutaten im Bazaar billiger sind als das Ergebnis (Bazaar oder Lowest BIN). Bei Forge-Rezepten auch Profit pro Stunde. |
 | **NPC** | Items, die du im Bazaar kaufen und teurer an einen NPC verkaufen kannst. |
@@ -44,40 +44,41 @@ Das **HUD** zeigt dauerhaft die Top-Einträge eines Tabs (unter *Optionen* einst
 
 ![Optionen](docs/optionen.png)
 
-## Shard-Fusion-Rezepte eintragen
+## Shard-Fusionen
 
-Hypixel stellt die Fusion-Rezepte nicht über die API bereit. Du trägst sie deshalb einmal selbst ein, z.B. aus dem
-Forum-Thread. Die Datei liegt nach dem ersten Start unter:
+Die Fusion-Rezepte lädt der Mod automatisch von [skyshards.com](https://skyshards.com) (`fusion-data.json`).
+Sie werden alle 6 Stunden aktualisiert und unter `config/skyblockhelper/skyshards-fusion-data.json` zwischengespeichert.
+Gerechnet wird nach den Regeln der [Attribute Fusion](https://hypixelskyblock.minecraft.wiki/w/Attribute_Fusion):
 
-```
-.minecraft/config/skyblockhelper/shard_fusions.json
-```
+- **Einsatz pro Input**: Jeder Input-Shard verbraucht seine eigene Menge. Chameleon braucht 1,
+  Reptile/Amphibian/Elemental 2, alle anderen 5.
+- **Ergebnis**: 1 Shard bei ID- und Chameleon-Fusion, 2 Shards bei Special-Fusion.
+- **Auswahl**: Ein Input-Paar hat bis zu 3 mögliche Ergebnisse, von denen du eins wählst. Der Mod nimmt das
+  profitabelste; die anderen stehen im Tooltip.
+- **Profit** = Ergebnis-Menge × Verkaufspreis × (1 − Bazaar-Steuer) − Summe(Input-Menge × Einkaufspreis)
+- Pro Ergebnis-Shard wird nur das beste Input-Paar angezeigt. Klick öffnet `/bz` für die erste Zutat.
+- Nicht eingerechnet: der Bonus von *Pure Reptile* (2–20 % Chance auf doppeltes Ergebnis). Schau dir auch das
+  **Wochenvolumen** in der Zeile an: Viele Shards handeln nur wenige hundert Stück pro Woche.
 
-(*Optionen → Config-Ordner öffnen* bringt dich direkt dorthin.)
+### Eigene Rezepte (optional)
 
-Aufbau (die Shards im Beispiel sind nur Platzhalter, **kein echtes Rezept**):
+Zusätzliche Rezepte kannst du in `config/skyblockhelper/shard_fusions.json` eintragen
+(*Optionen → Config-Ordner öffnen*), danach `/sbh reload`:
 
 ```json
 {
   "recipes": [
     {
-      "name": "Beispiel-Fusion",
+      "name": "Meine Fusion",
       "inputs":  [ { "id": "SHARD_GRIFFIN", "amount": 5 }, { "id": "Bal", "amount": 5 } ],
       "outputs": [ { "id": "SHARD_TIAMAT", "amount": 1 } ],
-      "source": "https://hypixel.net/threads/...",
       "enabled": true
     }
   ]
 }
 ```
 
-- `id` darf die Bazaar-ID (`SHARD_BAL`) oder einfach der Shard-Name (`Bal` bzw. `Bal Shard`) sein.
-  Die IDs siehst du auch im Fusion-Tab, wenn du mit der Maus über einen Shard fährst.
-- `amount` ist die benötigte bzw. erhaltene Menge.
-- Mehrere Ergebnisse (`outputs`) sind möglich, etwa wenn eine Fusion mehrere Shards liefert.
-- Nach dem Speichern `/sbh reload` ausführen. Das mitgelieferte Beispiel ist deaktiviert (`"enabled": false`) und dient nur als Vorlage.
-
-Rezepte mit fehlendem Bazaar-Preis erscheinen rot mit „Preis fehlt“, so fallen Tippfehler sofort auf.
+Als `id` geht die Bazaar-ID (`SHARD_BAL`) oder der Name (`Bal`). Die Shards im Beispiel sind nur Platzhalter.
 
 ## Wie gerechnet wird
 
@@ -126,4 +127,5 @@ Alles kommt aus öffentlichen Endpunkten, ein API-Key ist nicht nötig:
 - `api.hypixel.net/v2/skyblock/bazaar` für Bazaar-Preise und -Volumen
 - `api.hypixel.net/v2/skyblock/auctions` für alle aktiven Auktionen
 - `api.hypixel.net/v2/resources/skyblock/items` für Item-Namen und NPC-Verkaufspreise
+- `skyshards.com/fusion-data.json` für alle Shard-Fusion-Rezepte
 - NotEnoughUpdates-REPO (GitHub) für Craft- und Forge-Rezepte

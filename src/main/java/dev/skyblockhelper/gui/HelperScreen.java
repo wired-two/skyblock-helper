@@ -285,9 +285,14 @@ public class HelperScreen extends Screen {
 
         if (tab == Tab.FUSION) {
             DataManager d = SkyblockHelper.DATA;
-            String hint = d.fusionShowsPriceList()
-                    ? "§eKeine Rezepte §7- zeige Shard-Preise. Rezepte: §fshard_fusions.json"
-                    : "§7" + d.fusionRecipeCount() + " Rezepte aus §fshard_fusions.json §7(/sbh reload)";
+            String hint;
+            if (d.fusionShowsPriceList()) {
+                hint = d.skyShardsError() != null ? "§c" + d.skyShardsError() + " §7- zeige Shard-Preise"
+                        : "§7Lade Fusion-Daten von SkyShards ... (solange: Shard-Preise)";
+            } else {
+                hint = "§7Bestes Paar je Shard aus §f" + Fmt.num(d.skyShardsCount()) + " §7SkyShards-Fusionen"
+                        + (d.fusionRecipeCount() > 0 ? " §7+ §f" + d.fusionRecipeCount() + " §7eigene" : "");
+            }
             ctx.drawTextWithShadow(textRenderer, HudOverlay.trim(textRenderer, hint, pw - 12), px + 6, listTop - 11, 0xFFFFFFFF);
         }
 
@@ -379,6 +384,7 @@ public class HelperScreen extends Screen {
         return switch (tab) {
             case AUCTION -> !cfg().auctionFlipsEnabled ? "§7AH-Flips sind in den Einstellungen aus."
                     : d.lastAuction() == 0 ? "§7Scanne Auktionshaus (kann ~30 s dauern) ..." : "§7Keine Flips mit diesen Filtern.";
+            case FUSION -> "§7Keine profitablen Fusionen mit diesen Filtern (Min. Profit / Budget pruefen).";
             case CRAFT -> !cfg().craftFlipsEnabled ? "§7Craft-Flips sind in den Einstellungen aus."
                     : d.craftRecipeCount() == 0 ? (d.recipeError() != null ? "§c" + d.recipeError() : "§7Lade Rezepte ...")
                     : "§7Keine Flips mit diesen Filtern.";

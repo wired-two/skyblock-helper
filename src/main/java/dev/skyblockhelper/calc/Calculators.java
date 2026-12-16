@@ -6,6 +6,7 @@ import dev.skyblockhelper.data.BinAuction;
 import dev.skyblockhelper.data.FusionRecipes;
 import dev.skyblockhelper.data.ItemInfo;
 import dev.skyblockhelper.data.RecipeRepo;
+import dev.skyblockhelper.data.SkyShardsData;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -112,6 +113,84 @@ public final class Calculators {
             out.add(new FlipEntry(title, info, profit, cost, profit, details, cmd));
         }
         return out;
+    }
+
+    /**
+     * Automatische Shard-Fusionen aus den SkyShards-Daten.
+     * Ein Input-Paar hat bis zu 3 moegliche Ergebnisse, man waehlt eines: gerechnet wird mit dem besten.
+     * Angezeigt wird pro Ergebnis-Shard das profitabelste Input-Paar.
+     */
+    public static List<FlipEntry> skyShardsFusions(List<SkyShardsData.Fusion> fusions, Map<String, BazaarProduct> bz,
+                                                   ModConfig cfg) {
+        record Calc(SkyShardsData.Fusion f, double cost, double value, double profit) {}
+        // 1) Profit jeder moeglichen Fusion, gruppiert nach Input-Paar
+        Map<String, List<Calc>> byPair = new HashMap<>();
+        for (SkyShardsData.Fusion f : fusions) {
+            BazaarProduct a = bz.get(f.input1().bazaarId());
+            BazaarProduct b = bz.get(f.input2().bazaarId());
+            BazaarProduct o = bz.get(f.output().bazaarId());
+            if (a == null || b == null || o == null) continue;
+            double pa = a.buyCost(cfg.useOrders), pb = b.buyCost(cfg.useOrders), po = o.sellValue(cfg.useOrders);
+            if (pa <= 0 || pb <= 0 || po <= 0) continue;
+            double cost = pa * f.input1().fuseAmount() + pb * f.input2().fuseAmount();
+            double value = po * f.outputAmount() * cfg.taxFactor();
+            byPair.computeIfAbsent(f.input1().key() + "|" + f.input2().key(), k -> new ArrayList<>())
+                    .add(new Calc(f, cost, value, value - cost));
+        }
+        // 2) Pro Paar das beste Ergebnis waehlen, dann pro Ergebnis-Shard das beste Paar behalten
+        Map<String, FlipEntry> bestPerOutput = new HashMap<>();
+        for (List<Calc> options : byPair.values()) {
+            options.sort(Comparator.comparingDouble(Calc::profit).reversed());
+            Calc best = options.get(0);
+            if (best.profit() < cfg.minProfit) continue;
+            if (cfg.maxBudget > 0 && best.cost() > cfg.maxBudget) continue;
+            FlipEntry existing = bestPerOutput.get(best.f().output().key());
+            if (existing != null && existing.profit() >= best.profit()) continue;
+
+            SkyShardsData.Fusion f = best.f();
+            BazaarProduct outP = bz.get(f.output().bazaarId());
+            List<String> d = new ArrayList<>();
+            d.add("§7Zutaten:");
+            d.add(ingredientLine(f.input1(), bz, cfg));
+            if (f.input1().key().equals(f.input2().key())) d.add("§8 (gleicher Shard zweimal)");
+            else d.add(ingredientLine(f.input2(), bz, cfg));
+            d.add("§7Ergebnis: §f" + f.outputAmount() + "x " + f.output().name() + " Shard §7(" + rarity(f.output().rarity())
+                    + "§7) §7= §a" + Fmt.coins(best.value()) + " §8(nach Steuer)");
+            d.add("§7Kosten: §c" + Fmt.coins(best.cost()) + " §7| Profit: §a" + Fmt.coins(best.profit())
+                    + " §7(" + Fmt.pct(best.profit() / best.cost() * 100) + ")");
+            d.add("§7Ergebnis-Volumen/Woche: §f" + Fmt.num(outP.minWeeklyVolume()));
+            if (options.size() > 1) {
+                d.add("§7Andere Ergebnisse dieses Paares:");
+                for (int i = 1; i < options.size(); i++) {
+                    Calc c = options.get(i);
+                    d.add("§8 " + c.f().outputAmount() + "x " + c.f().output().name() + ": "
+                            + (c.profit() >= 0 ? "§a+" : "§c") + Fmt.coins(c.profit()));
+                }
+            }
+            d.add("§8Daten: skyshards.com | Preise: " + priceMode(cfg));
+            String info = f.input1().fuseAmount() + "x " + f.input1().name() + " + " + f.input2().fuseAmount() + "x "
+                    + f.input2().name() + " | Kosten " + Fmt.coins(best.cost()) + " | Vol " + Fmt.amount(outP.minWeeklyVolume()) + "/W";
+            String title = f.outputAmount() + "x " + f.output().name() + " Shard";
+            bestPerOutput.put(f.output().key(), new FlipEntry(title, info, best.profit(), best.cost(), best.profit(), d,
+                    "bz " + f.input1().name()));
+        }
+        return new ArrayList<>(bestPerOutput.values());
+    }
+
+    private static String ingredientLine(SkyShardsData.Shard s, Map<String, BazaarProduct> bz, ModConfig cfg) {
+        double c = bz.get(s.bazaarId()).buyCost(cfg.useOrders) * s.fuseAmount();
+        return "§f " + s.fuseAmount() + "x " + s.name() + " Shard §7(" + rarity(s.rarity()) + "§7) = §c" + Fmt.coins(c);
+    }
+
+    private static String rarity(String r) {
+        return switch (r.toLowerCase()) {
+            case "common" -> "§fCommon";
+            case "uncommon" -> "§aUncommon";
+            case "rare" -> "§9Rare";
+            case "epic" -> "§5Epic";
+            case "legendary" -> "§6Legendary";
+            default -> "§7" + r;
+        };
     }
 
     /** Referenzliste aller Shard-Preise (wenn noch keine Rezepte eingetragen sind). */

@@ -80,7 +80,7 @@ public final class FusionRecipes {
 
     private static void writeTemplate() throws Exception {
         FileData data = new FileData();
-        data.info.add("Shard-Fusion-Rezepte fuer Skyblock Helper.");
+        data.info.add("OPTIONAL: Alle Fusionen kommen automatisch von skyshards.com. Hier nur zusaetzliche eigene Rezepte eintragen.");
         data.info.add("Trage hier die Rezepte aus dem Hypixel-Forum ein. 'id' ist die Bazaar-ID (SHARD_...) oder der Shard-Name.");
         data.info.add("'amount' = benoetigte bzw. erhaltene Menge. 'enabled': false blendet ein Rezept aus.");
         data.info.add("Nach dem Speichern im Spiel '/sbh reload' ausfuehren.");

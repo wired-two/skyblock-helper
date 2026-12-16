@@ -40,6 +40,8 @@ public final class DataManager {
     private volatile Map<String, Double> lowestBins = Map.of();
     private volatile List<RecipeRepo.Recipe> craftRecipes = List.of();
     private volatile List<FusionRecipes.Recipe> fusionRecipes = List.of();
+    private volatile List<SkyShardsData.Fusion> skyShards = List.of();
+    private volatile String skyShardsError;
     private volatile Map<Tab, List<FlipEntry>> results = new EnumMap<>(Tab.class);
 
     private volatile long lastBazaar, lastAuction;
@@ -65,6 +67,8 @@ public final class DataManager {
         fusionRecipes = FusionRecipes.load();
         exec.execute(this::refreshItems);
         exec.scheduleAtFixedRate(this::refreshItems, 6, 6, TimeUnit.HOURS);
+        exec.execute(this::refreshSkyShards);
+        exec.scheduleAtFixedRate(this::refreshSkyShards, 6, 6, TimeUnit.HOURS);
         exec.execute(this::refreshRecipes);
         exec.scheduleAtFixedRate(this::refreshRecipes, cfg.recipeRefreshHours, cfg.recipeRefreshHours, TimeUnit.HOURS);
         reschedule();
@@ -93,6 +97,19 @@ public final class DataManager {
             recompute();
         } catch (Exception e) {
             SkyblockHelper.LOGGER.warn("Item-Daten konnten nicht geladen werden: {}", e.toString());
+        }
+    }
+
+    private void refreshSkyShards() {
+        try {
+            skyShards = SkyShardsData.load(dev.skyblockhelper.config.ModConfig.dir(), 6);
+            skyShardsError = null;
+            SkyblockHelper.LOGGER.info("{} Shard-Fusionen von SkyShards geladen", skyShards.size());
+            recompute();
+        } catch (Exception e) {
+            skyShardsError = "SkyShards: " + e.getMessage();
+            SkyblockHelper.LOGGER.warn("SkyShards-Daten konnten nicht geladen werden (neuer Versuch in 10 min): {}", e.toString());
+            exec.schedule(this::refreshSkyShards, 10, TimeUnit.MINUTES);
         }
     }
 
@@ -150,8 +167,9 @@ public final class DataManager {
                 results = r;
                 return;
             }
-            List<FlipEntry> fusion = Calculators.fusions(fusionRecipes, bz, it, cfg);
-            fusionShowsPriceList = fusion.isEmpty();
+            List<FlipEntry> fusion = new java.util.ArrayList<>(Calculators.fusions(fusionRecipes, bz, it, cfg));
+            fusion.addAll(Calculators.skyShardsFusions(skyShards, bz, cfg));
+            fusionShowsPriceList = fusion.isEmpty() && skyShards.isEmpty();
             r.put(Tab.FUSION, fusionShowsPriceList ? Calculators.shardPrices(bz, it, cfg) : sorted(fusion));
             r.put(Tab.BAZAAR, sorted(Calculators.bazaarFlips(bz, it, cfg)));
             r.put(Tab.NPC, sorted(Calculators.npcFlips(bz, it, cfg)));
@@ -183,6 +201,14 @@ public final class DataManager {
         return fusionRecipes.size();
     }
 
+    public int skyShardsCount() {
+        return skyShards.size();
+    }
+
+    public String skyShardsError() {
+        return skyShardsError;
+    }
+
     public int craftRecipeCount() {
         return craftRecipes.size();
     }
@@ -199,6 +225,7 @@ public final class DataManager {
     public String error() {
         if (bazaarError != null) return bazaarError;
         if (auctionError != null) return auctionError;
+        if (skyShardsError != null) return skyShardsError;
         return recipeError;
     }
 }
