@@ -7,12 +7,12 @@ import dev.skyblockhelper.config.ModConfig;
 import dev.skyblockhelper.data.DataManager;
 import dev.skyblockhelper.data.DataManager.Tab;
 import dev.skyblockhelper.data.FusionRecipes;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,10 +55,10 @@ public class HelperScreen extends Screen {
     private double scroll;
     private int px, py, pw, ph, listTop, listBottom;
     private List<FlipEntry> visible = List.of();
-    private TextFieldWidget searchField;
+    private EditBox searchField;
 
     public HelperScreen(@Nullable Tab tab) {
-        super(Text.literal("Skyblock Helper"));
+        super(Component.literal("Skyblock Helper"));
         this.tab = tab != null ? tab : lastTab;
         this.settings = tab == null && lastSettings;
     }
@@ -83,15 +83,15 @@ public class HelperScreen extends Screen {
         int tw = (pw - 8 - (n - 1) * 2) / n;
         for (int i = 0; i < tabs.length; i++) {
             Tab t = tabs[i];
-            ButtonWidget b = ButtonWidget.builder(Text.literal(t.label), btn -> switchTo(t, false))
-                    .dimensions(px + 4 + i * (tw + 2), py + 18, tw, 18).build();
+            Button b = Button.builder(Component.literal(t.label), btn -> switchTo(t, false))
+                    .bounds(px + 4 + i * (tw + 2), py + 18, tw, 18).build();
             b.active = settings || t != tab;
-            addDrawableChild(b);
+            addRenderableWidget(b);
         }
-        ButtonWidget sb = ButtonWidget.builder(Text.literal("Optionen"), btn -> switchTo(tab, true))
-                .dimensions(px + 4 + tabs.length * (tw + 2), py + 18, tw, 18).build();
+        Button sb = Button.builder(Component.literal("Optionen"), btn -> switchTo(tab, true))
+                .bounds(px + 4 + tabs.length * (tw + 2), py + 18, tw, 18).build();
         sb.active = !settings;
-        addDrawableChild(sb);
+        addRenderableWidget(sb);
 
         if (settings) {
             initSettings();
@@ -100,21 +100,21 @@ public class HelperScreen extends Screen {
 
         // Werkzeugleiste: Suche, Sortierung, Preismodus
         int ty = py + 40;
-        searchField = new TextFieldWidget(textRenderer, px + 4, ty, pw - 8 - 2 * 112, 16, Text.literal("Suche"));
-        searchField.setPlaceholder(Text.literal("§7Suchen ..."));
-        searchField.setText(search);
-        searchField.setChangedListener(s -> { search = s; scroll = 0; });
-        addDrawableChild(searchField);
-        addDrawableChild(ButtonWidget.builder(Text.literal("Sort: " + sort.label), btn -> {
+        searchField = new EditBox(font, px + 4, ty, pw - 8 - 2 * 112, 16, Component.literal("Suche"));
+        searchField.setHint(Component.literal("§7Suchen ..."));
+        searchField.setValue(search);
+        searchField.setResponder(s -> { search = s; scroll = 0; });
+        addRenderableWidget(searchField);
+        addRenderableWidget(Button.builder(Component.literal("Sort: " + sort.label), btn -> {
             sort = Sort.values()[(sort.ordinal() + 1) % Sort.values().length];
-            btn.setMessage(Text.literal("Sort: " + sort.label));
+            btn.setMessage(Component.literal("Sort: " + sort.label));
             scroll = 0;
-        }).dimensions(px + pw - 4 - 2 * 110 - 2, ty - 1, 110, 18).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal(cfg().useOrders ? "Preise: Orders" : "Preise: Insta"), btn -> {
+        }).bounds(px + pw - 4 - 2 * 110 - 2, ty - 1, 110, 18).build());
+        addRenderableWidget(Button.builder(Component.literal(cfg().useOrders ? "Preise: Orders" : "Preise: Insta"), btn -> {
             cfg().useOrders = !cfg().useOrders;
             changed(false);
-            btn.setMessage(Text.literal(cfg().useOrders ? "Preise: Orders" : "Preise: Insta"));
-        }).dimensions(px + pw - 4 - 110, ty - 1, 110, 18).build());
+            btn.setMessage(Component.literal(cfg().useOrders ? "Preise: Orders" : "Preise: Insta"));
+        }).bounds(px + pw - 4 - 110, ty - 1, 110, 18).build());
 
         listTop = ty + 22 + (tab == Tab.FUSION ? 12 : 0);
         listBottom = py + ph - 16;
@@ -126,7 +126,7 @@ public class HelperScreen extends Screen {
         lastTab = t;
         lastSettings = toSettings;
         scroll = 0;
-        clearAndInit();
+        rebuildWidgets();
     }
 
     private void changed(boolean reschedule) {
@@ -186,17 +186,17 @@ public class HelperScreen extends Screen {
 
         int y = py + ph - 24;
         int bw = (pw - 12) / 2;
-        addDrawableChild(ButtonWidget.builder(Text.literal("Fusion-Rezepte neu laden"), btn -> {
+        addRenderableWidget(Button.builder(Component.literal("Fusion-Rezepte neu laden"), btn -> {
             SkyblockHelper.DATA.reloadFusions();
-            btn.setMessage(Text.literal("Neu geladen: " + SkyblockHelper.DATA.fusionRecipeCount() + " Rezepte"));
-        }).dimensions(px + 4, y, bw, 18).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Config-Ordner öffnen"),
-                btn -> Util.getOperatingSystem().open(ModConfig.dir())).dimensions(px + 8 + bw, y, bw, 18).build());
+            btn.setMessage(Component.literal("Neu geladen: " + SkyblockHelper.DATA.fusionRecipeCount() + " Rezepte"));
+        }).bounds(px + 4, y, bw, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Config-Ordner öffnen"),
+                btn -> Util.getPlatform().openPath(ModConfig.dir())).bounds(px + 8 + bw, y, bw, 18).build());
         layoutSettings();
     }
 
     /** Eine Zeile in den Einstellungen: Beschriftung links, Button rechts. Scrollbar bei kleinen Fenstern. */
-    private record SettingRow(String text, int labelX, int baseY, ButtonWidget button) {}
+    private record SettingRow(String text, int labelX, int baseY, Button button) {}
     private final List<SettingRow> settingRows = new ArrayList<>();
     private double settingsScroll;
 
@@ -213,8 +213,8 @@ public class HelperScreen extends Screen {
         return new int[]{x + colW - bw, settingsTop() + 2 + row * 22, bw, x};
     }
 
-    private void addSetting(String label, int[] slot, ButtonWidget button) {
-        addDrawableChild(button);
+    private void addSetting(String label, int[] slot, Button button) {
+        addRenderableWidget(button);
         settingRows.add(new SettingRow(label, slot[3], slot[1], button));
     }
 
@@ -236,26 +236,26 @@ public class HelperScreen extends Screen {
     private void toggle(String label, java.util.function.BooleanSupplier get, java.util.function.Consumer<Boolean> set,
                         String on, String off, boolean reschedule) {
         int[] s = nextSlot();
-        addSetting(label, s, ButtonWidget.builder(Text.literal(get.getAsBoolean() ? "§a" + on : "§c" + off), btn -> {
+        addSetting(label, s, Button.builder(Component.literal(get.getAsBoolean() ? "§a" + on : "§c" + off), btn -> {
             set.accept(!get.getAsBoolean());
             changed(reschedule);
-            btn.setMessage(Text.literal(get.getAsBoolean() ? "§a" + on : "§c" + off));
-        }).dimensions(s[0], s[1], s[2], 18).build());
+            btn.setMessage(Component.literal(get.getAsBoolean() ? "§a" + on : "§c" + off));
+        }).bounds(s[0], s[1], s[2], 18).build());
     }
 
     private void cycle(String label, String[] names, java.util.function.IntSupplier get, java.util.function.IntConsumer set) {
         int[] s = nextSlot();
-        addSetting(label, s, ButtonWidget.builder(Text.literal(names[get.getAsInt()]), btn -> {
+        addSetting(label, s, Button.builder(Component.literal(names[get.getAsInt()]), btn -> {
             set.accept((get.getAsInt() + 1) % names.length);
             changed(false);
-            btn.setMessage(Text.literal(names[get.getAsInt()]));
-        }).dimensions(s[0], s[1], s[2], 18).build());
+            btn.setMessage(Component.literal(names[get.getAsInt()]));
+        }).bounds(s[0], s[1], s[2], 18).build());
     }
 
     private void preset(String label, double[] values, DoubleSupplier get, DoubleConsumer set,
                         Function<Double, String> fmt, boolean reschedule) {
         int[] s = nextSlot();
-        addSetting(label, s, ButtonWidget.builder(Text.literal(fmt.apply(get.getAsDouble())), btn -> {
+        addSetting(label, s, Button.builder(Component.literal(fmt.apply(get.getAsDouble())), btn -> {
             double cur = get.getAsDouble();
             int idx = 0;
             for (int i = 0; i < values.length; i++) if (Math.abs(values[i] - cur) < 1e-9) idx = i;
@@ -263,12 +263,12 @@ public class HelperScreen extends Screen {
             idx = (idx + (back ? values.length - 1 : 1)) % values.length;
             set.accept(values[idx]);
             changed(reschedule);
-            btn.setMessage(Text.literal(fmt.apply(get.getAsDouble())));
-        }).dimensions(s[0], s[1], s[2], 18).build());
+            btn.setMessage(Component.literal(fmt.apply(get.getAsDouble())));
+        }).bounds(s[0], s[1], s[2], 18).build());
     }
 
     private static boolean hasShiftDown() {
-        long win = net.minecraft.client.MinecraftClient.getInstance().getWindow().getHandle();
+        long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
         return org.lwjgl.glfw.GLFW.glfwGetKey(win, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS
                 || org.lwjgl.glfw.GLFW.glfwGetKey(win, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
     }
@@ -276,23 +276,23 @@ public class HelperScreen extends Screen {
     // ------------------------------------------------------------------ Zeichnen
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         // Panel
         ctx.fill(px, py, px + pw, py + ph, C_PANEL);
         ctx.fill(px, py, px + pw, py + 1, C_BORDER);
         ctx.fill(px, py + ph - 1, px + pw, py + ph, C_BORDER);
-        ctx.drawTextWithShadow(textRenderer, "§6§lSkyblock Helper", px + 6, py + 5, 0xFFFFFFFF);
+        ctx.text(font, "§6§lSkyblock Helper", px + 6, py + 5, 0xFFFFFFFF);
         String status = statusLine();
-        ctx.drawTextWithShadow(textRenderer, status, px + pw - 6 - textRenderer.getWidth(status), py + 5, 0xFFFFFFFF);
+        ctx.text(font, status, px + pw - 6 - font.width(status), py + 5, 0xFFFFFFFF);
 
         if (settings) {
             layoutSettings();
-            super.render(ctx, mouseX, mouseY, delta);
+            super.extractRenderState(ctx, mouseX, mouseY, delta);
             drawSettingLabels(ctx);
             return;
         }
 
-        super.render(ctx, mouseX, mouseY, delta);
+        super.extractRenderState(ctx, mouseX, mouseY, delta);
 
         if (tab == Tab.FUSION) {
             DataManager d = SkyblockHelper.DATA;
@@ -304,7 +304,7 @@ public class HelperScreen extends Screen {
                 hint = "§7Bestes Paar je Shard aus §f" + Fmt.num(d.skyShardsCount()) + " §7SkyShards-Fusionen"
                         + (d.fusionRecipeCount() > 0 ? " §7+ §f" + d.fusionRecipeCount() + " §7eigene" : "");
             }
-            ctx.drawTextWithShadow(textRenderer, HudOverlay.trim(textRenderer, hint, pw - 12), px + 6, listTop - 11, 0xFFFFFFFF);
+            ctx.text(font, HudOverlay.trim(font, hint, pw - 12), px + 6, listTop - 11, 0xFFFFFFFF);
         }
 
         visible = filtered();
@@ -323,13 +323,13 @@ public class HelperScreen extends Screen {
             if (hover) hovered = e;
             ctx.fill(px + 4, y, px + pw - 10, y + ROW_H - 2, hover ? 0x60FFFFFF : (i % 2 == 0 ? 0x30FFFFFF : 0x18FFFFFF));
             String rank = "§e" + (i + 1) + ".";
-            ctx.drawTextWithShadow(textRenderer, rank, px + 7, y + 3, 0xFFFFFFFF);
+            ctx.text(font, rank, px + 7, y + 3, 0xFFFFFFFF);
             String profit = profitText(e);
-            int pwid = textRenderer.getWidth(profit);
-            ctx.drawTextWithShadow(textRenderer, HudOverlay.trim(textRenderer, "§f" + e.title(), pw - 50 - pwid),
+            int pwid = font.width(profit);
+            ctx.text(font, HudOverlay.trim(font, "§f" + e.title(), pw - 50 - pwid),
                     px + 25, y + 3, 0xFFFFFFFF);
-            ctx.drawTextWithShadow(textRenderer, profit, px + pw - 14 - pwid, y + 3, 0xFFFFFFFF);
-            ctx.drawTextWithShadow(textRenderer, HudOverlay.trim(textRenderer, "§7" + e.info(), pw - 40),
+            ctx.text(font, profit, px + pw - 14 - pwid, y + 3, 0xFFFFFFFF);
+            ctx.text(font, HudOverlay.trim(font, "§7" + e.info(), pw - 40),
                     px + 25, y + 13, 0xFFFFFFFF);
         }
         ctx.disableScissor();
@@ -344,29 +344,29 @@ public class HelperScreen extends Screen {
         }
 
         if (visible.isEmpty()) {
-            ctx.drawCenteredTextWithShadow(textRenderer, emptyText(), px + pw / 2, listTop + 20, 0xFFFFFFFF);
+            ctx.centeredText(font, emptyText(), px + pw / 2, listTop + 20, 0xFFFFFFFF);
         }
 
         String footer = "§8" + visible.size() + " Einträge | Hover = Details | Klick = "
                 + (cfg().clickRunsCommand ? "Befehl ausführen" : "Befehl kopieren") + " | Nur Anzeige, kein Auto-Kauf";
-        ctx.drawTextWithShadow(textRenderer, HudOverlay.trim(textRenderer, footer, pw - 12), px + 6, py + ph - 12, 0xFFFFFFFF);
+        ctx.text(font, HudOverlay.trim(font, footer, pw - 12), px + 6, py + ph - 12, 0xFFFFFFFF);
 
         if (hovered != null) {
-            List<Text> lines = new ArrayList<>();
-            lines.add(Text.literal("§6§l" + hovered.title()));
-            for (String s : hovered.details()) lines.add(Text.literal(s));
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.literal("§6§l" + hovered.title()));
+            for (String s : hovered.details()) lines.add(Component.literal(s));
             if (hovered.command() != null) {
-                lines.add(Text.literal("§e" + (cfg().clickRunsCommand ? "Klick: " : "Klick kopiert: ") + "/" + hovered.command()));
+                lines.add(Component.literal("§e" + (cfg().clickRunsCommand ? "Klick: " : "Klick kopiert: ") + "/" + hovered.command()));
             }
-            ctx.drawTooltip(textRenderer, lines, mouseX, mouseY);
+            ctx.setTooltipForNextFrame(font, lines, java.util.Optional.empty(), mouseX, mouseY);
         }
     }
 
-    private void drawSettingLabels(DrawContext ctx) {
+    private void drawSettingLabels(GuiGraphicsExtractor ctx) {
         for (SettingRow r : settingRows) {
             if (!r.button().visible) continue;
             int maxW = r.button().getX() - r.labelX() - 6;
-            ctx.drawTextWithShadow(textRenderer, HudOverlay.trim(textRenderer, "§f" + r.text(), maxW),
+            ctx.text(font, HudOverlay.trim(font, "§f" + r.text(), maxW),
                     r.labelX() + 2, r.button().getY() + 5, 0xFFFFFFFF);
         }
         int max = settingsMaxScroll();
@@ -378,7 +378,7 @@ public class HelperScreen extends Screen {
             ctx.fill(px + pw - 4, barY, px + pw - 2, barY + barH, C_BORDER);
         }
         String hint = "§8Klick = nächster Wert | Shift+Klick = vorheriger" + (max > 0 ? " | Mausrad = scrollen" : "");
-        ctx.drawTextWithShadow(textRenderer, HudOverlay.trim(textRenderer, hint, pw - 12), px + 6, py + ph - 35, 0xFFFFFFFF);
+        ctx.text(font, HudOverlay.trim(font, hint, pw - 12), px + 6, py + ph - 35, 0xFFFFFFFF);
     }
 
     private String profitText(FlipEntry e) {
@@ -432,7 +432,7 @@ public class HelperScreen extends Screen {
     // ------------------------------------------------------------------ Eingabe
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (super.mouseClicked(click, doubled)) return true;
         if (settings || click.button() != 0) return false;
         double mx = click.x(), my = click.y();
@@ -440,12 +440,12 @@ public class HelperScreen extends Screen {
         int idx = (int) ((my - listTop + scroll) / ROW_H);
         if (idx < 0 || idx >= visible.size()) return false;
         FlipEntry e = visible.get(idx);
-        if (e.command() == null || client == null) return true;
-        if (cfg().clickRunsCommand && client.player != null) {
-            client.player.networkHandler.sendChatCommand(e.command());
-            close();
+        if (e.command() == null || minecraft == null) return true;
+        if (cfg().clickRunsCommand && minecraft.player != null) {
+            minecraft.player.connection.sendCommand(e.command());
+            onClose();
         } else {
-            client.keyboard.setClipboard("/" + e.command());
+            minecraft.keyboardHandler.setClipboard("/" + e.command());
         }
         return true;
     }
@@ -462,7 +462,7 @@ public class HelperScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

@@ -5,14 +5,14 @@ import dev.skyblockhelper.calc.FlipEntry;
 import dev.skyblockhelper.calc.Fmt;
 import dev.skyblockhelper.config.ModConfig;
 import dev.skyblockhelper.data.DataManager.Tab;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.HoverEvent;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -62,24 +62,24 @@ public final class Notifier {
         List<Object[]> send = fresh.subList(0, Math.min(MAX_PER_ROUND, fresh.size()));
         for (Object[] o : send) lastNotified.put((String) o[2], now);
         List<Object[]> copy = new ArrayList<>(send);
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> show(mc, copy));
     }
 
-    private static void show(MinecraftClient mc, List<Object[]> entries) {
+    private static void show(Minecraft mc, List<Object[]> entries) {
         if (mc.player == null) return;
         if (SkyblockHelper.CONFIG.onlyOnHypixel && !SkyblockHelper.isOnHypixel()) return;
         for (Object[] o : entries) {
             Tab tab = (Tab) o[0];
             FlipEntry f = (FlipEntry) o[1];
-            MutableText hover = Text.literal("§6§l" + f.title());
-            for (String line : f.details()) hover.append(Text.literal("\n" + line));
+            MutableComponent hover = Component.literal("§6§l" + f.title());
+            for (String line : f.details()) hover.append(Component.literal("\n" + line));
             Style style = Style.EMPTY.withHoverEvent(new HoverEvent.ShowText(hover));
             if (f.command() != null) style = style.withClickEvent(new ClickEvent.RunCommand("/" + f.command()));
-            MutableText msg = Text.literal("§6[SB Helper] §eNeuer " + tab.label + "-Flip: §f" + f.title()
+            MutableComponent msg = Component.literal("§6[SB Helper] §eNeuer " + tab.label + "-Flip: §f" + f.title()
                     + " §a+" + Fmt.coins(f.profit()) + (f.command() != null ? " §7[Klick]" : "")).setStyle(style);
-            mc.inGameHud.getChatHud().addMessage(msg);
+            mc.gui.hud.getChat().addClientSystemMessage(msg);
         }
-        mc.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.BLOCK_NOTE_BLOCK_PLING, 1.5f));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.5f));
     }
 }

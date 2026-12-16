@@ -1,6 +1,6 @@
 # Skyblock Helper
 
-Fabric-Mod für **Minecraft 1.21.11** und Hypixel Skyblock. Er scannt Bazaar und Auktionshaus in kurzen Abständen
+Fabric-Mod für **Minecraft 26.2** und Hypixel Skyblock. Er scannt Bazaar und Auktionshaus in kurzen Abständen
 und zeigt dir die profitabelsten Möglichkeiten in einem übersichtlichen Menü im Spiel:
 
 | Tab | Was er zeigt |
@@ -19,11 +19,19 @@ und zeigt dir die profitabelsten Möglichkeiten in einem übersichtlichen Menü 
 
 ## Installation
 
-1. [Fabric Loader](https://fabricmc.net/use/) für 1.21.11 und die [Fabric API](https://modrinth.com/mod/fabric-api) installieren.
-2. Die Jar herunterladen: Auf GitHub unter **Actions → Build → neuester Lauf → Artifacts → skyblock-helper**
-   (oder bei einem Release unter **Releases**). Alternativ selbst bauen, siehe unten unter *Bauen*.
-3. `skyblock-helper-1.1.0.jar` in den `mods`-Ordner legen.
-4. Spiel starten und auf Hypixel gehen.
+**Mit der Modrinth App** (empfohlen):
+1. Neue Instanz erstellen: Loader **Fabric**, Version **26.2**.
+2. In der Instanz unter *Inhalte hinzufügen* die **Fabric API** suchen und installieren.
+3. Die Jar herunterladen: Auf GitHub unter **Actions → Build → neuester Lauf → Artifacts → skyblock-helper**
+   (oder bei einem Release unter **Releases**). ZIP entpacken.
+4. `skyblock-helper-2.0.0.jar` ins Fenster der Instanz ziehen (oder über ⋮ → Ordner öffnen in `mods` legen).
+5. Instanz starten und auf `mc.hypixel.net` gehen.
+
+**Mit dem normalen Launcher:** [Fabric Loader](https://fabricmc.net/use/) für 26.2 installieren, die
+[Fabric API](https://modrinth.com/mod/fabric-api) und `skyblock-helper-2.0.0.jar` in `.minecraft/mods` legen und das
+Fabric-Profil starten.
+
+> Version 1.x des Mods war für Minecraft 1.21.11 und ist im Git-Verlauf (Tag-freier Commit `6ad2849`) noch vorhanden.
 
 ## Bedienung
 
@@ -138,9 +146,9 @@ und werden in `config/skyblockhelper/config.json` gespeichert:
 ## Bauen
 
 GitHub Actions baut die Jar bei jedem Push automatisch und führt die Tests aus. Für ein Release einen Tag pushen,
-z.B. `git tag v1.1.0 && git push origin v1.1.0`. Die Jar hängt dann unter *Releases*.
+z.B. `git tag v2.0.0 && git push origin v2.0.0`. Die Jar hängt dann unter *Releases*.
 
-Voraussetzung ist Java 21.
+Voraussetzung ist Java 25.
 
 ```bash
 ./gradlew build            # Jar liegt danach in build/libs/

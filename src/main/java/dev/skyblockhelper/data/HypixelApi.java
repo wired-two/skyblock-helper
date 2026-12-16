@@ -5,10 +5,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.skyblockhelper.SkyblockHelper;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtSizeTracker;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
 
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
@@ -124,18 +124,18 @@ public final class HypixelApi {
      */
     private static ItemKey itemKey(String itemBytes) throws Exception {
         byte[] raw = Base64.getDecoder().decode(itemBytes);
-        NbtCompound root = NbtIo.readCompressed(new ByteArrayInputStream(raw), NbtSizeTracker.ofUnlimitedBytes());
-        NbtList list = root.getListOrEmpty("i");
+        CompoundTag root = NbtIo.readCompressed(new ByteArrayInputStream(raw), NbtAccounter.unlimitedHeap());
+        ListTag list = root.getListOrEmpty("i");
         if (list.isEmpty()) return null;
-        NbtCompound item = list.getCompoundOrEmpty(0);
-        int count = Math.max(1, item.getInt("Count", 1));
-        NbtCompound extra = item.getCompoundOrEmpty("tag").getCompoundOrEmpty("ExtraAttributes");
-        String id = extra.getString("id", "");
+        CompoundTag item = list.getCompoundOrEmpty(0);
+        int count = Math.max(1, item.getIntOr("Count", 1));
+        CompoundTag extra = item.getCompoundOrEmpty("tag").getCompoundOrEmpty("ExtraAttributes");
+        String id = extra.getStringOr("id", "");
         if (id.isEmpty()) return null;
 
         switch (id) {
             case "PET" -> {
-                JsonObject pet = JsonParser.parseString(extra.getString("petInfo", "{}")).getAsJsonObject();
+                JsonObject pet = JsonParser.parseString(extra.getStringOr("petInfo", "{}")).getAsJsonObject();
                 String type = pet.has("type") ? pet.get("type").getAsString() : "?";
                 String tier = pet.has("tier") ? pet.get("tier").getAsString() : "?";
                 double exp = pet.has("exp") ? pet.get("exp").getAsDouble() : 0;
@@ -145,24 +145,24 @@ public final class HypixelApi {
                 return new ItemKey("PET:" + type + ":" + tier + (max ? ":LVL100" : "") + (skin ? ":SKIN" : "") + held, 1);
             }
             case "ENCHANTED_BOOK" -> {
-                NbtCompound ench = extra.getCompoundOrEmpty("enchantments");
-                if (ench.getKeys().size() != 1) return null;
-                String name = ench.getKeys().iterator().next();
-                return new ItemKey("BOOK:" + name.toUpperCase() + ":" + ench.getInt(name, 0), count);
+                CompoundTag ench = extra.getCompoundOrEmpty("enchantments");
+                if (ench.keySet().size() != 1) return null;
+                String name = ench.keySet().iterator().next();
+                return new ItemKey("BOOK:" + name.toUpperCase() + ":" + ench.getIntOr(name, 0), count);
             }
             case "RUNE", "UNIQUE_RUNE" -> {
-                NbtCompound runes = extra.getCompoundOrEmpty("runes");
-                if (runes.getKeys().size() != 1) return null;
-                String name = runes.getKeys().iterator().next();
-                return new ItemKey("RUNE:" + name + ":" + runes.getInt(name, 0), count);
+                CompoundTag runes = extra.getCompoundOrEmpty("runes");
+                if (runes.keySet().size() != 1) return null;
+                String name = runes.keySet().iterator().next();
+                return new ItemKey("RUNE:" + name + ":" + runes.getIntOr(name, 0), count);
             }
             default -> {
                 StringBuilder sb = new StringBuilder(id);
-                if (extra.getInt("rarity_upgrades", 0) > 0) sb.append(":RECOMB");
-                int stars = Math.max(extra.getInt("upgrade_level", 0), extra.getInt("dungeon_item_level", 0));
+                if (extra.getIntOr("rarity_upgrades", 0) > 0) sb.append(":RECOMB");
+                int stars = Math.max(extra.getIntOr("upgrade_level", 0), extra.getIntOr("dungeon_item_level", 0));
                 if (stars > 0) sb.append(":S").append(stars);
-                if (extra.getInt("is_shiny", 0) > 0) sb.append(":SHINY");
-                if (!extra.getString("skin", "").isEmpty()) sb.append(":SKIN");
+                if (extra.getIntOr("is_shiny", 0) > 0) sb.append(":SHINY");
+                if (!extra.getStringOr("skin", "").isEmpty()) sb.append(":SKIN");
                 int scrolls = extra.getListOrEmpty("ability_scroll").size();
                 if (scrolls > 0) sb.append(":SCROLLS").append(scrolls);
                 return new ItemKey(sb.toString(), count);
