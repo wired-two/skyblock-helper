@@ -94,6 +94,8 @@ Chat-Nachricht mit Ton. Klickst du sie an, wird der passende Befehl ausgeführt.
 siehst du alle Details. Gegen Spam gelten 15 Minuten Pause pro Eintrag und höchstens 3 Nachrichten pro Scan.
 Beim Einloggen gibt es keine Meldungen für Flips, die schon vorher da waren.
 
+![HUD und Benachrichtigungen](docs/hud.png)
+
 ## Wie gerechnet wird
 
 - **Bazaar-Steuer**: 1,25 % auf Verkäufe (einstellbar auf 1,125 / 1,0 % für das Bazaar-Flipper-Upgrade).
