@@ -60,6 +60,8 @@ Gerechnet wird nach den Regeln der [Attribute Fusion](https://hypixelskyblock.mi
 - Nicht eingerechnet: der Bonus von *Pure Reptile* (2–20 % Chance auf doppeltes Ergebnis). Schau dir auch das
   **Wochenvolumen** in der Zeile an: Viele Shards handeln nur wenige hundert Stück pro Woche.
 
+![Fusion](docs/fusion.png)
+
 ### Eigene Rezepte (optional)
 
 Zusätzliche Rezepte kannst du in `config/skyblockhelper/shard_fusions.json` eintragen
