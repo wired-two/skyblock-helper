@@ -14,7 +14,7 @@ import net.minecraft.client.render.RenderTickCounter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Kleine Box mit den Top-Eintraegen eines Tabs. */
+/** Kleine Box mit den Top-Einträgen eines Tabs. */
 public class HudOverlay implements HudElement {
 
     @Override

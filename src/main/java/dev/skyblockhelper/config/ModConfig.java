@@ -18,7 +18,7 @@ public class ModConfig {
     // --- Scan-Intervalle ---
     /** Sekunden zwischen Bazaar-Scans (Hypixel aktualisiert die API ca. alle 10-20 s). */
     public int bazaarIntervalSeconds = 20;
-    /** Sekunden zwischen Auktionshaus-Scans (laedt alle AH-Seiten, daher laenger). */
+    /** Sekunden zwischen Auktionshaus-Scans (lädt alle AH-Seiten, daher länger). */
     public int auctionIntervalSeconds = 90;
     /** Stunden, nach denen die Craft-Rezepte (NEU-Repo) neu geladen werden. */
     public int recipeRefreshHours = 24;
@@ -30,7 +30,7 @@ public class ModConfig {
     // --- Berechnung ---
     /** Bazaar-Steuer in Prozent beim Verkaufen (1.25 % Standard, weniger mit Bazaar Flipper Upgrade). */
     public double bazaarTaxPercent = 1.25;
-    /** true = mit Buy Orders/Sell Offers rechnen (guenstiger, aber Wartezeit); false = Insta-Buy/-Sell. */
+    /** true = mit Buy Orders/Sell Offers rechnen (günstiger, aber Wartezeit); false = Insta-Buy/-Sell. */
     public boolean useOrders = true;
     /** Mindestgewinn pro Eintrag in Coins. */
     public double minProfit = 10_000;
@@ -38,7 +38,23 @@ public class ModConfig {
     public double maxBudget = 0;
     /** Mindest-Handelsvolumen pro Woche (Bazaar) damit ein Item angezeigt wird. */
     public long minWeeklyVolume = 50_000;
-    /** Mindestanzahl BIN-Auktionen eines Items, damit ein AH-Flip als verlaesslich gilt. */
+    /** Höchste glaubwürdige Marge bei Bazaar-Flips in Prozent (0 = kein Limit). Höhere Margen sind meist Preisfallen. */
+    public double maxMarginPercent = 100;
+    /** Mindestanzahl offener Buy Orders und Sell Offers, damit ein Bazaar-Flip angezeigt wird. */
+    public int minOrders = 5;
+
+    // --- Shard-Fusion ---
+    /** Mindestens so viele Fusionen pro Tag müssen sich absetzen lassen (Volumen von Zutaten und Ergebnis). */
+    public double minFusionsPerDay = 1;
+    /** Welchen Anteil des Marktvolumens du realistisch bekommst (andere Spieler handeln mit). */
+    public double marketSharePercent = 10;
+
+    // --- Benachrichtigungen ---
+    public boolean notifyEnabled = true;
+    /** Ab diesem Profit gibt es eine Chat-Nachricht mit Ton. */
+    public double notifyMinProfit = 1_000_000;
+
+    /** Mindestanzahl BIN-Auktionen eines Items, damit ein AH-Flip als verlässlich gilt. */
     public int minAuctionCount = 5;
 
     // --- Interface ---
@@ -50,7 +66,7 @@ public class ModConfig {
     public int hudLines = 3;
     /** Welcher Tab im HUD angezeigt wird (0 = Fusions, 1 = Bazaar, 2 = Craft, 3 = NPC, 4 = AH). */
     public int hudTab = 1;
-    /** Klick auf einen Eintrag fuehrt /bz bzw. /viewauction aus (manuell, kein Auto-Kauf). */
+    /** Klick auf einen Eintrag führt /bz bzw. /viewauction aus (manuell, kein Auto-Kauf). */
     public boolean clickRunsCommand = true;
 
     // ------------------------------------------------------------------
@@ -93,6 +109,11 @@ public class ModConfig {
         hudPosition = Math.max(0, Math.min(3, hudPosition));
         bazaarTaxPercent = Math.max(0, Math.min(10, bazaarTaxPercent));
         minAuctionCount = Math.max(2, minAuctionCount);
+        maxMarginPercent = Math.max(0, maxMarginPercent);
+        minOrders = Math.max(0, minOrders);
+        minFusionsPerDay = Math.max(0, minFusionsPerDay);
+        marketSharePercent = Math.max(1, Math.min(100, marketSharePercent));
+        notifyMinProfit = Math.max(0, notifyMinProfit);
     }
 
     public void save() {

@@ -20,8 +20,10 @@ und zeigt dir die profitabelsten Möglichkeiten in einem übersichtlichen Menü 
 ## Installation
 
 1. [Fabric Loader](https://fabricmc.net/use/) für 1.21.11 und die [Fabric API](https://modrinth.com/mod/fabric-api) installieren.
-2. `skyblock-helper-1.0.0.jar` (siehe unten unter *Bauen*) in den `mods`-Ordner legen.
-3. Spiel starten und auf Hypixel gehen.
+2. Die Jar herunterladen: Auf GitHub unter **Actions → Build → neuester Lauf → Artifacts → skyblock-helper**
+   (oder bei einem Release unter **Releases**). Alternativ selbst bauen, siehe unten unter *Bauen*.
+3. `skyblock-helper-1.1.0.jar` in den `mods`-Ordner legen.
+4. Spiel starten und auf Hypixel gehen.
 
 ## Bedienung
 
@@ -56,9 +58,12 @@ Gerechnet wird nach den Regeln der [Attribute Fusion](https://hypixelskyblock.mi
 - **Auswahl**: Ein Input-Paar hat bis zu 3 mögliche Ergebnisse, von denen du eins wählst. Der Mod nimmt das
   profitabelste; die anderen stehen im Tooltip.
 - **Profit** = Ergebnis-Menge × Verkaufspreis × (1 − Bazaar-Steuer) − Summe(Input-Menge × Einkaufspreis)
-- Pro Ergebnis-Shard wird nur das beste Input-Paar angezeigt. Klick öffnet `/bz` für die erste Zutat.
-- Nicht eingerechnet: der Bonus von *Pure Reptile* (2–20 % Chance auf doppeltes Ergebnis). Schau dir auch das
-  **Wochenvolumen** in der Zeile an: Viele Shards handeln nur wenige hundert Stück pro Woche.
+- **Absatz pro Tag**: wie viele Fusionen sich realistisch umsetzen lassen. Das ist das Minimum aus dem
+  Tagesvolumen, mit dem du die Zutaten kaufen und das Ergebnis verkaufen kannst, mal deinem **Marktanteil**
+  (Standard 10 %, weil andere Spieler mithandeln). Daraus ergibt sich der **Profit pro Tag**, nach dem *Beste*
+  sortiert. Fusionen unter *Min. Fusionen/Tag* werden ausgeblendet.
+- Pro Ergebnis-Shard wird nur das beste Input-Paar angezeigt. Ein Klick öffnet `/bz` für die erste Zutat.
+- Nicht eingerechnet ist der Bonus von *Pure Reptile* (2–20 % Chance auf doppeltes Ergebnis).
 
 ![Fusion](docs/fusion.png)
 
@@ -82,10 +87,20 @@ Zusätzliche Rezepte kannst du in `config/skyblockhelper/shard_fusions.json` ein
 
 Als `id` geht die Bazaar-ID (`SHARD_BAL`) oder der Name (`Bal`). Die Shards im Beispiel sind nur Platzhalter.
 
+## Benachrichtigungen
+
+Taucht ein **neuer** Flip auf, dessen Profit über *Melden ab Profit* liegt (Standard 1M), bekommst du eine
+Chat-Nachricht mit Ton. Klickst du sie an, wird der passende Befehl ausgeführt. Fährst du mit der Maus darüber,
+siehst du alle Details. Gegen Spam gelten 15 Minuten Pause pro Eintrag und höchstens 3 Nachrichten pro Scan.
+Beim Einloggen gibt es keine Meldungen für Flips, die schon vorher da waren.
+
 ## Wie gerechnet wird
 
 - **Bazaar-Steuer**: 1,25 % auf Verkäufe (einstellbar auf 1,125 / 1,0 % für das Bazaar-Flipper-Upgrade).
 - **Orders-Modus**: Einkauf zu *höchste Buy Order + 0,1*, Verkauf zu *niedrigstes Sell Offer − 0,1*.
+- **Schutz vor Preisfallen** bei Bazaar-Flips: Margen über *Max. Marge* (Standard 100 %) und Items mit weniger als
+  *Min. Orders* (Standard 5) offenen Buy Orders bzw. Sell Offers werden ausgeblendet. Das sind fast immer
+  manipulierte oder kaum gehandelte Items.
 - **Menge** bei Bazaar- und NPC-Flips: Handelsvolumen einer Stunde (aus dem Wochenvolumen), begrenzt durch das Budget
   und das Order-Limit von 71.680. Der angezeigte Profit gilt für diese Menge.
 - **AH-Gebühren**: 1 % (< 10M), 2 % (< 100M), 2,5 % (≥ 100M) Listing-Gebühr plus 1 % Claim-Steuer über 1M.
@@ -110,9 +125,18 @@ und werden in `config/skyblockhelper/config.json` gespeichert:
 | Bazaar-Scan alle | 20 s | Scan-Intervall Bazaar |
 | AH-Scan alle | 90 s | Scan-Intervall Auktionshaus (lädt alle ~50 Seiten) |
 | Min. BINs (AH) | 5 | so viele Vergleichsangebote braucht ein AH-Flip mindestens |
+| Max. Marge (Bazaar) | 100 % | höhere Margen gelten als Preisfalle |
+| Min. Orders (Bazaar) | 5 | Mindestanzahl offener Orders auf beiden Seiten |
+| Min. Fusionen/Tag | 1 | Fusionen mit weniger Absatz ausblenden |
+| Marktanteil | 10 % | dein Anteil am Handelsvolumen für den Profit pro Tag |
+| Benachrichtigung | an | Chat-Nachricht und Ton bei neuen Flips |
+| Melden ab Profit | 1M | Mindestprofit für eine Benachrichtigung |
 | Nur auf Hypixel | ja | Scans und HUD nur auf Hypixel (spart Datenvolumen) |
 
 ## Bauen
+
+GitHub Actions baut die Jar bei jedem Push automatisch und führt die Tests aus. Für ein Release einen Tag pushen,
+z.B. `git tag v1.1.0 && git push origin v1.1.0`. Die Jar hängt dann unter *Releases*.
 
 Voraussetzung ist Java 21.
 

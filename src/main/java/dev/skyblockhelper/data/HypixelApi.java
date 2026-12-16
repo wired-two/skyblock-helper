@@ -20,7 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** Liest die oeffentlichen Hypixel-Skyblock-Endpunkte (kein API-Key noetig). */
+/** Liest die öffentlichen Hypixel-Skyblock-Endpunkte (kein API-Key nötig). */
 public final class HypixelApi {
     private static final String BASE = "https://api.hypixel.net/v2";
 
@@ -38,7 +38,9 @@ public final class HypixelApi {
                     qs.get("buyPrice").getAsDouble(),
                     qs.get("sellPrice").getAsDouble(),
                     qs.get("buyMovingWeek").getAsLong(),
-                    qs.get("sellMovingWeek").getAsLong()));
+                    qs.get("sellMovingWeek").getAsLong(),
+                    qs.has("buyOrders") ? qs.get("buyOrders").getAsInt() : 0,
+                    qs.has("sellOrders") ? qs.get("sellOrders").getAsInt() : 0));
         }
         return out;
     }
@@ -56,7 +58,7 @@ public final class HypixelApi {
         return out;
     }
 
-    /** Laedt alle Auktionsseiten parallel und liefert nur aktive BIN-Auktionen. */
+    /** Lädt alle Auktionsseiten parallel und liefert nur aktive BIN-Auktionen. */
     public static List<BinAuction> fetchBinAuctions() throws Exception {
         JsonObject first = Http.getJson(BASE + "/skyblock/auctions?page=0");
         int pages = first.get("totalPages").getAsInt();
@@ -103,7 +105,7 @@ public final class HypixelApi {
                         a.get("starting_bid").getAsDouble(),
                         key.count));
             } catch (Exception ignored) {
-                // einzelne kaputte Auktion ueberspringen
+                // einzelne kaputte Auktion überspringen
             }
         }
         return out;
@@ -117,8 +119,8 @@ public final class HypixelApi {
             "EPIC", 18_608_500d, "LEGENDARY", 25_353_230d, "MYTHIC", 25_353_230d);
 
     /**
-     * Erzeugt aus dem NBT einer Auktion einen Schluessel, unter dem vergleichbare Items gruppiert werden.
-     * Pets nach Typ+Seltenheit(+Lvl100), Buecher nach Enchant+Level, sonst Item-ID (+Recomb, +Sterne).
+     * Erzeugt aus dem NBT einer Auktion einen Schlüssel, unter dem vergleichbare Items gruppiert werden.
+     * Pets nach Typ+Seltenheit(+Lvl100), Bücher nach Enchant+Level, sonst Item-ID (+Recomb, +Sterne).
      */
     private static ItemKey itemKey(String itemBytes) throws Exception {
         byte[] raw = Base64.getDecoder().decode(itemBytes);

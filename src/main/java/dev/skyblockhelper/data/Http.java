@@ -11,7 +11,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
-/** Kleiner HTTP-Helfer fuer die oeffentlichen (schluessellosen) Hypixel-Endpunkte. */
+/** Kleiner HTTP-Helfer für die öffentlichen (schlüssellosen) Hypixel-Endpunkte. */
 public final class Http {
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -30,7 +30,7 @@ public final class Http {
     public static JsonObject getJson(String url) throws IOException, InterruptedException {
         HttpResponse<String> res = CLIENT.send(request(url, 30), HttpResponse.BodyHandlers.ofString());
         if (res.statusCode() != 200) {
-            throw new IOException("HTTP " + res.statusCode() + " fuer " + url);
+            throw new IOException("HTTP " + res.statusCode() + " für " + url);
         }
         return JsonParser.parseString(res.body()).getAsJsonObject();
     }
@@ -39,7 +39,7 @@ public final class Http {
         HttpResponse<InputStream> res = CLIENT.send(request(url, timeoutSeconds), HttpResponse.BodyHandlers.ofInputStream());
         if (res.statusCode() != 200) {
             res.body().close();
-            throw new IOException("HTTP " + res.statusCode() + " fuer " + url);
+            throw new IOException("HTTP " + res.statusCode() + " für " + url);
         }
         return res.body();
     }

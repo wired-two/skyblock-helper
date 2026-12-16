@@ -18,7 +18,7 @@ import java.util.Map;
 public final class Calculators {
     private Calculators() {}
 
-    /** Hypixel-Stack-Limit fuer eine einzelne Bazaar-Order. */
+    /** Hypixel-Stack-Limit für eine einzelne Bazaar-Order. */
     private static final double MAX_ORDER = 71_680;
 
     // ------------------------------------------------------------------ Namen
@@ -98,7 +98,7 @@ public final class Calculators {
             String title = rec.name != null && !rec.name.isBlank() ? rec.name
                     : (firstOut != null ? name(firstOut, items) : "Fusion");
             if (!missing.isEmpty()) {
-                details.add("§cKein Bazaar-Preis fuer: " + String.join(", ", missing));
+                details.add("§cKein Bazaar-Preis für: " + String.join(", ", missing));
                 out.add(new FlipEntry(title, "§cPreis fehlt", Double.NaN, cost, Double.NEGATIVE_INFINITY, details, null));
                 continue;
             }
@@ -117,13 +117,15 @@ public final class Calculators {
 
     /**
      * Automatische Shard-Fusionen aus den SkyShards-Daten.
-     * Ein Input-Paar hat bis zu 3 moegliche Ergebnisse, man waehlt eines: gerechnet wird mit dem besten.
+     * Ein Input-Paar hat bis zu 3 mögliche Ergebnisse, man wählt eines: gerechnet wird mit dem besten.
      * Angezeigt wird pro Ergebnis-Shard das profitabelste Input-Paar.
      */
     public static List<FlipEntry> skyShardsFusions(List<SkyShardsData.Fusion> fusions, Map<String, BazaarProduct> bz,
                                                    ModConfig cfg) {
-        record Calc(SkyShardsData.Fusion f, double cost, double value, double profit) {}
-        // 1) Profit jeder moeglichen Fusion, gruppiert nach Input-Paar
+        record Calc(SkyShardsData.Fusion f, double cost, double value, double profit, double perDay) {
+            double daily() { return profit * perDay; }
+        }
+        // 1) Profit und Tages-Absatz jeder möglichen Fusion, gruppiert nach Input-Paar
         Map<String, List<Calc>> byPair = new HashMap<>();
         for (SkyShardsData.Fusion f : fusions) {
             BazaarProduct a = bz.get(f.input1().bazaarId());
@@ -135,17 +137,21 @@ public final class Calculators {
             double cost = pa * f.input1().fuseAmount() + pb * f.input2().fuseAmount();
             double value = po * f.outputAmount() * cfg.taxFactor();
             byPair.computeIfAbsent(f.input1().key() + "|" + f.input2().key(), k -> new ArrayList<>())
-                    .add(new Calc(f, cost, value, value - cost));
+                    .add(new Calc(f, cost, value, value - cost, fusionsPerDay(f, a, b, o, cost, cfg)));
         }
-        // 2) Pro Paar das beste Ergebnis waehlen, dann pro Ergebnis-Shard das beste Paar behalten
+        // 2) Pro Paar das beste Ergebnis (nach Profit pro Tag), dann pro Ergebnis-Shard das beste Paar
         Map<String, FlipEntry> bestPerOutput = new HashMap<>();
+        Map<String, Double> bestScore = new HashMap<>();
         for (List<Calc> options : byPair.values()) {
-            options.sort(Comparator.comparingDouble(Calc::profit).reversed());
-            Calc best = options.get(0);
-            if (best.profit() < cfg.minProfit) continue;
+            options.sort(Comparator.comparingDouble(Calc::daily).reversed());
+            Calc best = null;
+            for (Calc c : options) {
+                if (c.profit() > 0 && c.perDay() >= Math.max(cfg.minFusionsPerDay, 1e-9)) { best = c; break; }
+            }
+            if (best == null || best.profit() < cfg.minProfit) continue;
             if (cfg.maxBudget > 0 && best.cost() > cfg.maxBudget) continue;
-            FlipEntry existing = bestPerOutput.get(best.f().output().key());
-            if (existing != null && existing.profit() >= best.profit()) continue;
+            String outKey = best.f().output().key();
+            if (bestScore.getOrDefault(outKey, -1.0) >= best.daily()) continue;
 
             SkyShardsData.Fusion f = best.f();
             BazaarProduct outP = bz.get(f.output().bazaarId());
@@ -156,25 +162,51 @@ public final class Calculators {
             else d.add(ingredientLine(f.input2(), bz, cfg));
             d.add("§7Ergebnis: §f" + f.outputAmount() + "x " + f.output().name() + " Shard §7(" + rarity(f.output().rarity())
                     + "§7) §7= §a" + Fmt.coins(best.value()) + " §8(nach Steuer)");
-            d.add("§7Kosten: §c" + Fmt.coins(best.cost()) + " §7| Profit: §a" + Fmt.coins(best.profit())
+            d.add("§7Kosten: §c" + Fmt.coins(best.cost()) + " §7| Profit/Fusion: §a" + Fmt.coins(best.profit())
                     + " §7(" + Fmt.pct(best.profit() / best.cost() * 100) + ")");
+            d.add("§7Absatz: §f~" + fmtPerDay(best.perDay()) + " Fusionen/Tag §7-> §a" + Fmt.coins(best.daily()) + "/Tag");
+            d.add("§8 (" + Fmt.amount(cfg.marketSharePercent) + " % Marktanteil am Volumen von Zutaten und Ergebnis"
+                    + (cfg.maxBudget > 0 ? ", Budget" : "") + ")");
             d.add("§7Ergebnis-Volumen/Woche: §f" + Fmt.num(outP.minWeeklyVolume()));
             if (options.size() > 1) {
                 d.add("§7Andere Ergebnisse dieses Paares:");
-                for (int i = 1; i < options.size(); i++) {
-                    Calc c = options.get(i);
+                for (Calc c : options) {
+                    if (c == best) continue;
                     d.add("§8 " + c.f().outputAmount() + "x " + c.f().output().name() + ": "
-                            + (c.profit() >= 0 ? "§a+" : "§c") + Fmt.coins(c.profit()));
+                            + (c.profit() >= 0 ? "§a+" : "§c") + Fmt.coins(c.profit()) + "§8/Fusion, ~" + fmtPerDay(c.perDay()) + "/Tag");
                 }
             }
             d.add("§8Daten: skyshards.com | Preise: " + priceMode(cfg));
             String info = f.input1().fuseAmount() + "x " + f.input1().name() + " + " + f.input2().fuseAmount() + "x "
-                    + f.input2().name() + " | Kosten " + Fmt.coins(best.cost()) + " | Vol " + Fmt.amount(outP.minWeeklyVolume()) + "/W";
+                    + f.input2().name() + " | ~" + fmtPerDay(best.perDay()) + "/Tag = " + Fmt.coins(best.daily()) + "/Tag";
             String title = f.outputAmount() + "x " + f.output().name() + " Shard";
-            bestPerOutput.put(f.output().key(), new FlipEntry(title, info, best.profit(), best.cost(), best.profit(), d,
+            bestScore.put(outKey, best.daily());
+            bestPerOutput.put(outKey, new FlipEntry(title, info, best.profit(), best.cost(), best.daily(), d,
                     "bz " + f.input1().name()));
         }
         return new ArrayList<>(bestPerOutput.values());
+    }
+
+    /**
+     * Wie viele dieser Fusionen sich pro Tag realistisch umsetzen lassen: begrenzt durch das Tagesvolumen,
+     * mit dem die Zutaten eingekauft und das Ergebnis verkauft werden kann, und durch das Budget.
+     * Orders: Buy Orders werden von Insta-Sells gefüllt, Sell Offers von Insta-Buys.
+     */
+    static double fusionsPerDay(SkyShardsData.Fusion f, BazaarProduct a, BazaarProduct b, BazaarProduct o,
+                                double cost, ModConfig cfg) {
+        double outDaily = (cfg.useOrders ? o.buyVolumeWeek() : o.sellVolumeWeek()) / 7.0 / f.outputAmount();
+        double inA = (cfg.useOrders ? a.sellVolumeWeek() : a.buyVolumeWeek()) / 7.0;
+        double inB = (cfg.useOrders ? b.sellVolumeWeek() : b.buyVolumeWeek()) / 7.0;
+        double inDaily = f.input1().key().equals(f.input2().key())
+                ? inA / (f.input1().fuseAmount() + f.input2().fuseAmount())
+                : Math.min(inA / f.input1().fuseAmount(), inB / f.input2().fuseAmount());
+        double perDay = Math.min(outDaily, inDaily) * cfg.marketSharePercent / 100.0;
+        if (cfg.maxBudget > 0) perDay = Math.min(perDay, Math.floor(cfg.maxBudget / cost));
+        return perDay;
+    }
+
+    private static String fmtPerDay(double v) {
+        return v >= 10 ? Fmt.amount(Math.floor(v)) : String.format(java.util.Locale.ROOT, "%.1f", v);
     }
 
     private static String ingredientLine(SkyShardsData.Shard s, Map<String, BazaarProduct> bz, ModConfig cfg) {
@@ -217,10 +249,13 @@ public final class Calculators {
         List<FlipEntry> out = new ArrayList<>();
         for (BazaarProduct p : bz.values()) {
             if (!p.tradeable() || p.minWeeklyVolume() < cfg.minWeeklyVolume) continue;
-            double buy = p.instaSell() + 0.1;      // Buy Order knapp ueber hoechster Order
+            double buy = p.instaSell() + 0.1;      // Buy Order knapp über höchster Order
             double sell = p.instaBuy() - 0.1;      // Sell Offer knapp unter niedrigstem Angebot
             double perItem = sell * cfg.taxFactor() - buy;
             if (perItem <= 0) continue;
+            // Schutz vor Preisfallen: unrealistische Margen und dünne Order-Bücher aussortieren
+            if (cfg.maxMarginPercent > 0 && perItem / buy * 100 > cfg.maxMarginPercent) continue;
+            if (p.buyOrders() < cfg.minOrders || p.sellOrders() < cfg.minOrders) continue;
             double hourly = p.minWeeklyVolume() / 168.0;
             double amount = Math.floor(Math.min(Math.min(hourly, MAX_ORDER), budgetCap(cfg, buy)));
             if (amount < 1) continue;
@@ -233,10 +268,11 @@ public final class Calculators {
                     "§7Profit/Stk (nach Steuer): §a" + Fmt.coins(perItem),
                     "§7Marge: §f" + Fmt.pct(perItem / buy * 100),
                     "§7Volumen/h: §f" + Fmt.num(hourly) + " §8(min. aus Kauf/Verkauf)",
+                    "§7Offene Orders: §f" + p.buyOrders() + " Buy §7/ §f" + p.sellOrders() + " Sell",
                     "§7Menge (1h Volumen, Budget): §f" + Fmt.num(amount),
                     "§7Kapital: §f" + Fmt.coins(buy * amount),
                     "§7Profit gesamt: §a" + Fmt.coins(profit),
-                    "§8Hinweis: Orders koennen ueberboten werden.");
+                    "§8Hinweis: Orders können überboten werden.");
             String info = Fmt.coins(perItem) + "/Stk | " + Fmt.pct(perItem / buy * 100) + " | " + Fmt.num(hourly) + "/h";
             out.add(new FlipEntry(n, info, profit, buy * amount, profit, d, "bz " + n));
         }
@@ -277,14 +313,14 @@ public final class Calculators {
 
     // ------------------------------------------------------------------ Auktionshaus
 
-    /** Gebuehren beim Verkauf im AH: Listing-Fee je nach Preis + 1 % Claim-Steuer ueber 1M. */
+    /** Gebühren beim Verkauf im AH: Listing-Fee je nach Preis + 1 % Claim-Steuer über 1M. */
     public static double ahFees(double price) {
         double listing = price >= 100_000_000 ? 0.025 : price >= 10_000_000 ? 0.02 : 0.01;
         double claim = price > 1_000_000 ? 0.01 : 0;
         return price * (listing + claim);
     }
 
-    /** Niedrigster BIN pro Item-Schluessel (fuer Craft-Flips). */
+    /** Niedrigster BIN pro Item-Schlüssel (für Craft-Flips). */
     public static Map<String, Double> lowestBins(List<BinAuction> auctions) {
         Map<String, Double> out = new HashMap<>();
         for (BinAuction a : auctions) out.merge(a.key(), a.pricePerItem(), Math::min);
@@ -308,17 +344,17 @@ public final class Calculators {
             double resale = second - 1;
             double profit = resale - ahFees(resale) - lowest;
             if (profit < cfg.minProfit) continue;
-            // Median der guenstigsten 5 als Plausibilitaets-Check gegen manipulierte Preise
+            // Median der günstigsten 5 als Plausibilitäts-Check gegen manipulierte Preise
             double median = list.get(Math.min(list.size() - 1, 2)).pricePerItem();
             String risk = second > median * 1.5 ? "§cHoch" : list.size() >= 20 ? "§aNiedrig" : "§eMittel";
             List<String> d = List.of(
-                    "§7Schluessel: §8" + e.getKey(),
+                    "§7Schlüssel: §8" + e.getKey(),
                     "§7Niedrigster BIN: §f" + Fmt.coins(lowest),
                     "§7Zweitniedrigster BIN: §f" + Fmt.coins(second),
-                    "§7Gebuehren beim Weiterverkauf: §c" + Fmt.coins(ahFees(resale)),
+                    "§7Gebühren beim Weiterverkauf: §c" + Fmt.coins(ahFees(resale)),
                     "§7Profit: §a" + Fmt.coins(profit) + " §7(" + Fmt.pct(profit / lowest * 100) + ")",
                     "§7Aktive BINs: §f" + list.size() + " §7| Risiko: " + risk,
-                    "§8Reforge, Enchants, Gems etc. werden nicht beruecksichtigt.");
+                    "§8Reforge, Enchants, Gems etc. werden nicht berücksichtigt.");
             String info = "BIN " + Fmt.coins(lowest) + " -> " + Fmt.coins(second) + " | " + list.size() + " BINs";
             double score = profit * Math.min(1.0, list.size() / 20.0);
             out.add(new FlipEntry(low.displayName(), info, profit, lowest, score, d, "viewauction " + low.uuid()));
@@ -365,7 +401,7 @@ public final class Calculators {
 
             String n = name(r.outputId(), items);
             boolean forge = r.type() == RecipeRepo.Type.FORGE;
-            d.add("§7Ergebnis: §f" + r.outputCount() + "x " + n + " §7-> §a" + Fmt.coins(value) + " §8(" + where + ", nach Gebuehren)");
+            d.add("§7Ergebnis: §f" + r.outputCount() + "x " + n + " §7-> §a" + Fmt.coins(value) + " §8(" + where + ", nach Gebühren)");
             d.add("§7Kosten: §c" + Fmt.coins(cost) + " §7| Profit: §a" + Fmt.coins(profit) + " §7(" + Fmt.pct(profit / cost * 100) + ")");
             double score = profit;
             String extra = "";

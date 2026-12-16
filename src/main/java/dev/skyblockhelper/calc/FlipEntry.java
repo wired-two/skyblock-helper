@@ -3,13 +3,13 @@ package dev.skyblockhelper.calc;
 import java.util.List;
 
 /**
- * Ein Ergebnis-Eintrag fuer die Liste im GUI/HUD.
+ * Ein Ergebnis-Eintrag für die Liste im GUI/HUD.
  *
  * @param title    Anzeigename
  * @param info     kurze Zusatzinfo (zweite Zeile)
- * @param profit   Gewinn in Coins (fuer die angegebene Menge)
- * @param cost     benoetigtes Kapital
- * @param score    Sortierwert fuer "Beste zuerst"
+ * @param profit   Gewinn in Coins (für die angegebene Menge)
+ * @param cost     benötigtes Kapital
+ * @param score    Sortierwert für "Beste zuerst"
  * @param details  Tooltip-Zeilen
  * @param command  Befehl ohne "/" bei Klick (oder null)
  */

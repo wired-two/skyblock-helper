@@ -65,6 +65,20 @@ class CalculatorsTest {
     }
 
     @Test
+    void bazaarFlipFiltersPriceTrapsAndThinOrderBooks() {
+        Map<String, BazaarProduct> bz = Map.of(
+                "TRAP", new BazaarProduct("TRAP", 4000, 1000, 168_000, 168_000, 50, 50),   // ~295 % Marge
+                "THIN", new BazaarProduct("THIN", 1000, 800, 168_000, 168_000, 2, 50),     // nur 2 Buy Orders
+                "OK", new BazaarProduct("OK", 1000, 800, 168_000, 168_000, 50, 50));
+        ModConfig c = cfg();
+        c.maxMarginPercent = 100;
+        c.minOrders = 5;
+        List<FlipEntry> res = Calculators.bazaarFlips(bz, Map.of(), c);
+        assertEquals(1, res.size());
+        assertEquals("Ok", res.get(0).title());
+    }
+
+    @Test
     void npcFlip() {
         Map<String, BazaarProduct> bz = Map.of("X", new BazaarProduct("X", 5, 4, 168_000, 168_000));
         Map<String, ItemInfo> items = Map.of("X", new ItemInfo("X", "Thing", 8));

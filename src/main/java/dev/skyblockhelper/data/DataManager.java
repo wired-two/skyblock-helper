@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Scannt Bazaar und Auktionshaus in Intervallen im Hintergrund und berechnet daraus alle Listen.
- * Die GUI liest nur die fertigen (unveraenderlichen) Ergebnis-Listen.
+ * Die GUI liest nur die fertigen (unveränderlichen) Ergebnis-Listen.
  */
 public final class DataManager {
     public enum Tab {
@@ -27,6 +27,7 @@ public final class DataManager {
     }
 
     private final ModConfig cfg;
+    private final dev.skyblockhelper.gui.Notifier notifier = new dev.skyblockhelper.gui.Notifier();
     private final ScheduledExecutorService exec = Executors.newScheduledThreadPool(2, r -> {
         Thread t = new Thread(r, "SkyblockHelper-Scanner");
         t.setDaemon(true);
@@ -56,7 +57,7 @@ public final class DataManager {
         this.active = active;
     }
 
-    /** Sofort scannen, wenn die Daten aelter als das Intervall sind (z.B. beim Oeffnen des Menues). */
+    /** Sofort scannen, wenn die Daten älter als das Intervall sind (z.B. beim Öffnen des Menüs). */
     public void refreshIfStale() {
         long now = System.currentTimeMillis();
         if (now - lastBazaar > cfg.bazaarIntervalSeconds * 1000L) exec.execute(this::refreshBazaar);
@@ -74,7 +75,7 @@ public final class DataManager {
         reschedule();
     }
 
-    /** Startet die Scan-Timer neu (nach Aenderung der Intervalle). */
+    /** Startet die Scan-Timer neu (nach Änderung der Intervalle). */
     public synchronized void reschedule() {
         if (bazaarTask != null) bazaarTask.cancel(false);
         if (auctionTask != null) auctionTask.cancel(false);
@@ -142,7 +143,7 @@ public final class DataManager {
     private void refreshAuctions() {
         if (!active.getAsBoolean()) return;
         if (!cfg.auctionFlipsEnabled && !cfg.craftFlipsEnabled) return;
-        if (!ahRunning.compareAndSet(false, true)) return; // laeuft schon
+        if (!ahRunning.compareAndSet(false, true)) return; // läuft schon
         try {
             List<BinAuction> list = HypixelApi.fetchBinAuctions();
             auctions = list;
@@ -177,6 +178,7 @@ public final class DataManager {
                     ? sorted(Calculators.craftFlips(craftRecipes, bz, lowestBins, it, cfg)) : List.of());
             r.put(Tab.AUCTION, cfg.auctionFlipsEnabled ? sorted(Calculators.auctionFlips(auctions, cfg)) : List.of());
             results = r;
+            notifier.onResults(r, fusionShowsPriceList);
         } catch (Exception e) {
             SkyblockHelper.LOGGER.error("Berechnung fehlgeschlagen", e);
         }
@@ -187,7 +189,7 @@ public final class DataManager {
         return List.copyOf(in);
     }
 
-    // ------------------------------------------------------------------ Getter fuer GUI
+    // ------------------------------------------------------------------ Getter für GUI
 
     public List<FlipEntry> results(Tab tab) {
         return results.getOrDefault(tab, List.of());

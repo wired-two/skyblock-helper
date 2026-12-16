@@ -25,7 +25,7 @@ import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 
 /**
- * Hauptmenue: Tabs oben, darunter Suche/Sortierung und eine scrollbare Liste.
+ * Hauptmenü: Tabs oben, darunter Suche/Sortierung und eine scrollbare Liste.
  * Hover = Details, Klick = /bz, /viewauction bzw. /viewrecipe (oder in die Zwischenablage).
  */
 public class HelperScreen extends Screen {
@@ -44,7 +44,7 @@ public class HelperScreen extends Screen {
     private static final int C_PANEL = 0xE0101018;
     private static final int C_BORDER = 0xFFFFAA00;
 
-    // Zustand bleibt zwischen dem Oeffnen erhalten
+    // Zustand bleibt zwischen dem Öffnen erhalten
     private static Tab lastTab = Tab.BAZAAR;
     private static boolean lastSettings = false;
     private static Sort sort = Sort.BEST;
@@ -170,7 +170,18 @@ public class HelperScreen extends Screen {
         preset("HUD-Zeilen", new double[]{1, 3, 5, 8, 10},
                 () -> c.hudLines, v -> c.hudLines = (int) v, v -> String.valueOf(v.intValue()), false);
         toggle("Klick auf Eintrag", () -> c.clickRunsCommand, v -> c.clickRunsCommand = v,
-                "Befehl ausfuehren", "In Zwischenablage", false);
+                "Befehl ausführen", "In Zwischenablage", false);
+        preset("Max. Marge", new double[]{0, 50, 100, 200, 500},
+                () -> c.maxMarginPercent, v -> c.maxMarginPercent = v, v -> v <= 0 ? "unbegrenzt" : v.intValue() + " %", false);
+        preset("Min. Orders", new double[]{0, 2, 5, 10, 25},
+                () -> c.minOrders, v -> c.minOrders = (int) v, v -> String.valueOf(v.intValue()), false);
+        preset("Min. Fusionen/Tag", new double[]{0, 1, 2, 5, 10, 25},
+                () -> c.minFusionsPerDay, v -> c.minFusionsPerDay = v, v -> v <= 0 ? "egal" : String.valueOf(v.intValue()), false);
+        preset("Marktanteil", new double[]{5, 10, 25, 50, 100},
+                () -> c.marketSharePercent, v -> c.marketSharePercent = v, v -> v.intValue() + " %", false);
+        toggle("Benachrichtigung", () -> c.notifyEnabled, v -> c.notifyEnabled = v, "an", "aus", false);
+        preset("Melden ab Profit", new double[]{1e5, 2.5e5, 5e5, 1e6, 2.5e6, 5e6, 1e7, 5e7},
+                () -> c.notifyMinProfit, v -> c.notifyMinProfit = v, Fmt::coins, false);
         toggle("Nur auf Hypixel", () -> c.onlyOnHypixel, v -> c.onlyOnHypixel = v, "ja", "nein", false);
 
         int y = py + ph - 24;
@@ -179,7 +190,7 @@ public class HelperScreen extends Screen {
             SkyblockHelper.DATA.reloadFusions();
             btn.setMessage(Text.literal("Neu geladen: " + SkyblockHelper.DATA.fusionRecipeCount() + " Rezepte"));
         }).dimensions(px + 4, y, bw, 18).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Config-Ordner oeffnen"),
+        addDrawableChild(ButtonWidget.builder(Text.literal("Config-Ordner öffnen"),
                 btn -> Util.getOperatingSystem().open(ModConfig.dir())).dimensions(px + 8 + bw, y, bw, 18).build());
         layoutSettings();
     }
@@ -192,7 +203,7 @@ public class HelperScreen extends Screen {
     private int settingsTop() { return py + 42; }
     private int settingsBottom() { return py + ph - 40; }
 
-    /** Position der naechsten Einstellung (2 Spalten): {buttonX, y, buttonW, labelX}. */
+    /** Position der nächsten Einstellung (2 Spalten): {buttonX, y, buttonW, labelX}. */
     private int[] nextSlot() {
         int col = settingIndex % 2, row = settingIndex / 2;
         settingIndex++;
@@ -336,8 +347,8 @@ public class HelperScreen extends Screen {
             ctx.drawCenteredTextWithShadow(textRenderer, emptyText(), px + pw / 2, listTop + 20, 0xFFFFFFFF);
         }
 
-        String footer = "§8" + visible.size() + " Eintraege | Hover = Details | Klick = "
-                + (cfg().clickRunsCommand ? "Befehl ausfuehren" : "Befehl kopieren") + " | Nur Anzeige, kein Auto-Kauf";
+        String footer = "§8" + visible.size() + " Einträge | Hover = Details | Klick = "
+                + (cfg().clickRunsCommand ? "Befehl ausführen" : "Befehl kopieren") + " | Nur Anzeige, kein Auto-Kauf";
         ctx.drawTextWithShadow(textRenderer, HudOverlay.trim(textRenderer, footer, pw - 12), px + 6, py + ph - 12, 0xFFFFFFFF);
 
         if (hovered != null) {
@@ -366,7 +377,7 @@ public class HelperScreen extends Screen {
             ctx.fill(px + pw - 4, top, px + pw - 2, bottom, 0x40FFFFFF);
             ctx.fill(px + pw - 4, barY, px + pw - 2, barY + barH, C_BORDER);
         }
-        String hint = "§8Klick = naechster Wert | Shift+Klick = vorheriger" + (max > 0 ? " | Mausrad = scrollen" : "");
+        String hint = "§8Klick = nächster Wert | Shift+Klick = vorheriger" + (max > 0 ? " | Mausrad = scrollen" : "");
         ctx.drawTextWithShadow(textRenderer, HudOverlay.trim(textRenderer, hint, pw - 12), px + 6, py + ph - 35, 0xFFFFFFFF);
     }
 
@@ -384,12 +395,12 @@ public class HelperScreen extends Screen {
         return switch (tab) {
             case AUCTION -> !cfg().auctionFlipsEnabled ? "§7AH-Flips sind in den Einstellungen aus."
                     : d.lastAuction() == 0 ? "§7Scanne Auktionshaus (kann ~30 s dauern) ..." : "§7Keine Flips mit diesen Filtern.";
-            case FUSION -> "§7Keine profitablen Fusionen mit diesen Filtern (Min. Profit / Budget pruefen).";
+            case FUSION -> "§7Keine profitablen Fusionen mit diesen Filtern (Min. Profit / Budget prüfen).";
             case CRAFT -> !cfg().craftFlipsEnabled ? "§7Craft-Flips sind in den Einstellungen aus."
                     : d.craftRecipeCount() == 0 ? (d.recipeError() != null ? "§c" + d.recipeError() : "§7Lade Rezepte ...")
                     : "§7Keine Flips mit diesen Filtern.";
-            default -> search.isEmpty() ? "§7Keine Flips mit diesen Filtern (Min. Profit / Volumen pruefen)."
-                    : "§7Keine Treffer fuer \"" + search + "\"";
+            default -> search.isEmpty() ? "§7Keine Flips mit diesen Filtern (Min. Profit / Volumen prüfen)."
+                    : "§7Keine Treffer für \"" + search + "\"";
         };
     }
 

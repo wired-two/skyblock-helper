@@ -33,7 +33,7 @@ public final class SkyShardsData {
 
     public record Shard(String key, String bazaarId, String name, String rarity, int fuseAmount) {}
 
-    /** Ein moegliches Ergebnis eines Input-Paares. */
+    /** Ein mögliches Ergebnis eines Input-Paares. */
     public record Fusion(Shard input1, Shard input2, Shard output, int outputAmount) {}
 
     private SkyShardsData() {}

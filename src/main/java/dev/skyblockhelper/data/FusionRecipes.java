@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * Shard-Fusion-Rezepte aus config/skyblockhelper/shard_fusions.json.
  * Die Datei wird von Hand (z.B. mit den Daten aus dem Hypixel-Forum) gepflegt
- * und per "/sbh reload" oder ueber die Einstellungen neu geladen.
+ * und per "/sbh reload" oder über die Einstellungen neu geladen.
  */
 public final class FusionRecipes {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -80,10 +80,10 @@ public final class FusionRecipes {
 
     private static void writeTemplate() throws Exception {
         FileData data = new FileData();
-        data.info.add("OPTIONAL: Alle Fusionen kommen automatisch von skyshards.com. Hier nur zusaetzliche eigene Rezepte eintragen.");
+        data.info.add("OPTIONAL: Alle Fusionen kommen automatisch von skyshards.com. Hier nur zusätzliche eigene Rezepte eintragen.");
         data.info.add("Trage hier die Rezepte aus dem Hypixel-Forum ein. 'id' ist die Bazaar-ID (SHARD_...) oder der Shard-Name.");
-        data.info.add("'amount' = benoetigte bzw. erhaltene Menge. 'enabled': false blendet ein Rezept aus.");
-        data.info.add("Nach dem Speichern im Spiel '/sbh reload' ausfuehren.");
+        data.info.add("'amount' = benötigte bzw. erhaltene Menge. 'enabled': false blendet ein Rezept aus.");
+        data.info.add("Nach dem Speichern im Spiel '/sbh reload' ausführen.");
         Recipe example = new Recipe();
         example.name = "BEISPIEL - bitte durch echtes Rezept ersetzen";
         example.inputs.add(new Part("SHARD_GRIFFIN", 5));
@@ -97,7 +97,7 @@ public final class FusionRecipes {
         }
     }
 
-    /** Loest einen Shard-Namen oder eine ID zu einer Bazaar-ID auf. */
+    /** Löst einen Shard-Namen oder eine ID zu einer Bazaar-ID auf. */
     public static String resolveId(String raw, java.util.Map<String, BazaarProduct> bazaar) {
         if (raw == null) return "";
         String s = raw.trim();

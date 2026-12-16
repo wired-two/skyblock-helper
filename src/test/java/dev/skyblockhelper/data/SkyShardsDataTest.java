@@ -32,6 +32,7 @@ class SkyShardsDataTest {
         ModConfig c = new ModConfig();
         c.useOrders = false;
         c.minProfit = 0;
+        c.marketSharePercent = 100;
         return c;
     }
 
@@ -40,15 +41,28 @@ class SkyShardsDataTest {
         List<SkyShardsData.Fusion> f = SkyShardsData.parse(JsonParser.parseString(JSON).getAsJsonObject());
         assertEquals(2, f.size());
         Map<String, BazaarProduct> bz = Map.of(
-                "SHARD_GROVE", new BazaarProduct("SHARD_GROVE", 100, 90, 1, 1),
-                "SHARD_BAL", new BazaarProduct("SHARD_BAL", 1000, 900, 1, 1),
-                "SHARD_TIGER", new BazaarProduct("SHARD_TIGER", 9000, 8000, 1, 1),
-                "SHARD_LION", new BazaarProduct("SHARD_LION", 6000, 5000, 1, 1));
+                "SHARD_GROVE", new BazaarProduct("SHARD_GROVE", 100, 90, 7000, 7000),
+                "SHARD_BAL", new BazaarProduct("SHARD_BAL", 1000, 900, 7000, 7000),
+                "SHARD_TIGER", new BazaarProduct("SHARD_TIGER", 9000, 8000, 7000, 7000),
+                "SHARD_LION", new BazaarProduct("SHARD_LION", 6000, 5000, 7000, 7000));
         List<FlipEntry> res = Calculators.skyShardsFusions(f, bz, cfg());
         // Kosten: 2*100 + 5*1000 = 5200. Tiger: 8000*0.9875 = 7900. Lion: 2*5000*0.9875 = 9875 -> Lion ist besser
         assertEquals(1, res.size());
         assertEquals("2x Lion Shard", res.get(0).title());
         assertEquals(9875 - 5200, res.get(0).profit(), 1e-6);
+        // Absatz/Tag (Insta): Ergebnis 7000/7/2 = 500, Grove 1000/2 = 500, Bal 1000/5 = 200 -> 200 Fusionen/Tag
+        assertEquals((9875 - 5200) * 200.0, res.get(0).score(), 1e-6);
+    }
+
+    @Test
+    void lowVolumeFusionIsHidden() {
+        List<SkyShardsData.Fusion> f = SkyShardsData.parse(JsonParser.parseString(JSON).getAsJsonObject());
+        Map<String, BazaarProduct> bz = Map.of(
+                "SHARD_GROVE", new BazaarProduct("SHARD_GROVE", 100, 90, 7000, 7000),
+                "SHARD_BAL", new BazaarProduct("SHARD_BAL", 1000, 900, 7000, 7000),
+                "SHARD_TIGER", new BazaarProduct("SHARD_TIGER", 9000, 8000, 3, 3),   // < 1 pro Tag
+                "SHARD_LION", new BazaarProduct("SHARD_LION", 6000, 5000, 3, 3));
+        assertEquals(0, Calculators.skyShardsFusions(f, bz, cfg()).size());
     }
 
     @Test

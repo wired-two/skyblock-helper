@@ -72,7 +72,7 @@ public class SkyblockHelper implements ClientModInitializer {
                         .then(ClientCommandManager.literal("help").executes(ctx -> {
                             ctx.getSource().sendFeedback(Text.literal(String.join("\n",
                                     "§6§lSkyblock Helper",
-                                    "§eTaste B §7oder §e/sbh §7- Menue oeffnen",
+                                    "§eTaste B §7oder §e/sbh §7- Menü öffnen",
                                     "§e/sbh fusion|bazaar|craft|npc|ah §7- direkt zu einem Tab",
                                     "§e/sbh reload §7- shard_fusions.json neu laden",
                                     "§e/sbh hud §7- HUD an/aus")));
@@ -84,7 +84,7 @@ public class SkyblockHelper implements ClientModInitializer {
 
     private static int open(DataManager.Tab tab) {
         MinecraftClient client = MinecraftClient.getInstance();
-        // Erst im naechsten Tick oeffnen, sonst schliesst der Chat das Menue sofort wieder
+        // Erst im nächsten Tick öffnen, sonst schließt der Chat das Menü sofort wieder
         client.send(() -> client.setScreen(new HelperScreen(tab)));
         return Command.SINGLE_SUCCESS;
     }
@@ -96,7 +96,7 @@ public class SkyblockHelper implements ClientModInitializer {
         return a.contains("hypixel.net") || a.contains("hypixel.io");
     }
 
-    /** Scans laufen nur auf Hypixel (abschaltbar), oder solange das Menue offen ist. */
+    /** Scans laufen nur auf Hypixel (abschaltbar), oder solange das Menü offen ist. */
     public static boolean scanningAllowed() {
         if (!CONFIG.onlyOnHypixel) return true;
         return isOnHypixel() || MinecraftClient.getInstance().currentScreen instanceof HelperScreen;

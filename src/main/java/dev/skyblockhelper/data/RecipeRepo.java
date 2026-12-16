@@ -22,7 +22,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Craft- und Forge-Rezepte aus dem oeffentlichen NotEnoughUpdates-Item-Repo
+ * Craft- und Forge-Rezepte aus dem öffentlichen NotEnoughUpdates-Item-Repo
  * (wird als ZIP heruntergeladen und lokal zwischengespeichert).
  */
 public final class RecipeRepo {
@@ -64,7 +64,7 @@ public final class RecipeRepo {
                             new InputStreamReader(new NonClosingStream(zin), StandardCharsets.UTF_8)).getAsJsonObject();
                     parseItem(item, out);
                 } catch (Exception ignored) {
-                    // fehlerhafte Datei ueberspringen
+                    // fehlerhafte Datei überspringen
                 }
             }
         }
@@ -125,7 +125,7 @@ public final class RecipeRepo {
         inputs.merge(toBazaarId(id), amount, Integer::sum);
     }
 
-    /** NEU nutzt "NAME;LEVEL" fuer Buecher/Pets; der Bazaar nutzt z.B. ENCHANTMENT_NAME_LEVEL. */
+    /** NEU nutzt "NAME;LEVEL" für Bücher/Pets; der Bazaar nutzt z.B. ENCHANTMENT_NAME_LEVEL. */
     static String toBazaarId(String neuId) {
         int semi = neuId.indexOf(';');
         if (semi > 0) {
@@ -134,7 +134,7 @@ public final class RecipeRepo {
         return neuId.replace('-', ':');
     }
 
-    /** Verhindert, dass der JSON-Reader den ZipInputStream schliesst. */
+    /** Verhindert, dass der JSON-Reader den ZipInputStream schließt. */
     private static final class NonClosingStream extends java.io.FilterInputStream {
         NonClosingStream(InputStream in) { super(in); }
         @Override public void close() {}
