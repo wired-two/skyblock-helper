@@ -1,0 +1,306 @@
+package dev.skyblockhelper.calc;
+
+import dev.skyblockhelper.config.ModConfig;
+import dev.skyblockhelper.data.BazaarProduct;
+import dev.skyblockhelper.data.BinAuction;
+import dev.skyblockhelper.data.FusionRecipes;
+import dev.skyblockhelper.data.ItemInfo;
+import dev.skyblockhelper.data.RecipeRepo;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Alle Gewinn-Berechnungen. Reine Funktionen auf den Markt-Snapshots. */
+public final class Calculators {
+    private Calculators() {}
+
+    /** Hypixel-Stack-Limit fuer eine einzelne Bazaar-Order. */
+    private static final double MAX_ORDER = 71_680;
+
+    // ------------------------------------------------------------------ Namen
+
+    public static String name(String id, Map<String, ItemInfo> items) {
+        ItemInfo info = items.get(id);
+        if (info != null) return info.name();
+        if (id.startsWith("ENCHANTMENT_")) {
+            String rest = id.substring("ENCHANTMENT_".length());
+            int us = rest.lastIndexOf('_');
+            if (us > 0) return pretty(rest.substring(0, us)) + " " + roman(rest.substring(us + 1));
+        }
+        if (id.startsWith("SHARD_")) return pretty(id.substring(6)) + " Shard";
+        return pretty(id);
+    }
+
+    private static String pretty(String id) {
+        StringBuilder sb = new StringBuilder();
+        for (String w : id.toLowerCase().split("_")) {
+            if (w.isEmpty()) continue;
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        }
+        return sb.toString();
+    }
+
+    private static String roman(String n) {
+        String[] r = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+        try {
+            int i = Integer.parseInt(n);
+            return i > 0 && i < r.length ? r[i] : n;
+        } catch (NumberFormatException e) {
+            return n;
+        }
+    }
+
+    private static String priceMode(ModConfig cfg) {
+        return cfg.useOrders ? "Buy Order / Sell Offer" : "Insta-Buy / Insta-Sell";
+    }
+
+    private static double budgetCap(ModConfig cfg, double unitCost) {
+        if (cfg.maxBudget <= 0 || unitCost <= 0) return Double.MAX_VALUE;
+        return Math.floor(cfg.maxBudget / unitCost);
+    }
+
+    // ------------------------------------------------------------------ Shard-Fusion
+
+    public static List<FlipEntry> fusions(List<FusionRecipes.Recipe> recipes, Map<String, BazaarProduct> bz,
+                                          Map<String, ItemInfo> items, ModConfig cfg) {
+        List<FlipEntry> out = new ArrayList<>();
+        for (FusionRecipes.Recipe rec : recipes) {
+            double cost = 0, value = 0;
+            List<String> details = new ArrayList<>();
+            List<String> missing = new ArrayList<>();
+            details.add("§7Zutaten:");
+            for (FusionRecipes.Part p : rec.inputs) {
+                String id = FusionRecipes.resolveId(p.id, bz);
+                BazaarProduct prod = bz.get(id);
+                if (prod == null || prod.buyCost(cfg.useOrders) <= 0) { missing.add(id); continue; }
+                double c = prod.buyCost(cfg.useOrders) * p.amount;
+                cost += c;
+                details.add("§f " + p.amount + "x " + name(id, items) + " §7= §c" + Fmt.coins(c));
+            }
+            details.add("§7Ergebnis:");
+            long outVolume = Long.MAX_VALUE;
+            String firstOut = null;
+            for (FusionRecipes.Part p : rec.outputs) {
+                String id = FusionRecipes.resolveId(p.id, bz);
+                if (firstOut == null) firstOut = id;
+                BazaarProduct prod = bz.get(id);
+                if (prod == null || prod.sellValue(cfg.useOrders) <= 0) { missing.add(id); continue; }
+                double v = prod.sellValue(cfg.useOrders) * p.amount * cfg.taxFactor();
+                value += v;
+                outVolume = Math.min(outVolume, prod.minWeeklyVolume());
+                details.add("§f " + p.amount + "x " + name(id, items) + " §7= §a" + Fmt.coins(v) + " §8(nach Steuer)");
+            }
+            String title = rec.name != null && !rec.name.isBlank() ? rec.name
+                    : (firstOut != null ? name(firstOut, items) : "Fusion");
+            if (!missing.isEmpty()) {
+                details.add("§cKein Bazaar-Preis fuer: " + String.join(", ", missing));
+                out.add(new FlipEntry(title, "§cPreis fehlt", Double.NaN, cost, Double.NEGATIVE_INFINITY, details, null));
+                continue;
+            }
+            double profit = value - cost;
+            details.add("§7Kosten: §c" + Fmt.coins(cost) + " §7| Wert: §a" + Fmt.coins(value));
+            details.add("§7Profit pro Fusion: " + (profit >= 0 ? "§a" : "§c") + Fmt.coins(profit));
+            if (outVolume != Long.MAX_VALUE) details.add("§7Ergebnis-Volumen/Woche: §f" + Fmt.num(outVolume));
+            if (rec.source != null && !rec.source.isBlank()) details.add("§8Quelle: " + rec.source);
+            details.add("§8Preise: " + priceMode(cfg));
+            String info = "Kosten " + Fmt.coins(cost) + " | Marge " + Fmt.pct(cost > 0 ? profit / cost * 100 : 0);
+            String cmd = firstOut != null ? "bz " + name(firstOut, items).replace(" Shard", "") : null;
+            out.add(new FlipEntry(title, info, profit, cost, profit, details, cmd));
+        }
+        return out;
+    }
+
+    /** Referenzliste aller Shard-Preise (wenn noch keine Rezepte eingetragen sind). */
+    public static List<FlipEntry> shardPrices(Map<String, BazaarProduct> bz, Map<String, ItemInfo> items, ModConfig cfg) {
+        List<FlipEntry> out = new ArrayList<>();
+        for (BazaarProduct p : bz.values()) {
+            if (!p.id().startsWith("SHARD_") || !p.tradeable()) continue;
+            String n = name(p.id(), items);
+            List<String> d = List.of(
+                    "§7Bazaar-ID: §f" + p.id(),
+                    "§7Insta-Buy: §f" + Fmt.coins(p.instaBuy()) + " §7| Insta-Sell: §f" + Fmt.coins(p.instaSell()),
+                    "§7Volumen/Woche: §f" + Fmt.num(p.minWeeklyVolume()));
+            out.add(new FlipEntry(n, "Kauf " + Fmt.coins(p.instaBuy()) + " | Verkauf " + Fmt.coins(p.instaSell()),
+                    p.instaBuy(), p.instaBuy(), p.instaBuy(), d, "bz " + n.replace(" Shard", "")));
+        }
+        out.sort(Comparator.comparingDouble(FlipEntry::score).reversed());
+        return out;
+    }
+
+    // ------------------------------------------------------------------ Bazaar-Flips
+
+    /** Buy Order setzen, mit Sell Offer weiterverkaufen (Spread-Flip). */
+    public static List<FlipEntry> bazaarFlips(Map<String, BazaarProduct> bz, Map<String, ItemInfo> items, ModConfig cfg) {
+        List<FlipEntry> out = new ArrayList<>();
+        for (BazaarProduct p : bz.values()) {
+            if (!p.tradeable() || p.minWeeklyVolume() < cfg.minWeeklyVolume) continue;
+            double buy = p.instaSell() + 0.1;      // Buy Order knapp ueber hoechster Order
+            double sell = p.instaBuy() - 0.1;      // Sell Offer knapp unter niedrigstem Angebot
+            double perItem = sell * cfg.taxFactor() - buy;
+            if (perItem <= 0) continue;
+            double hourly = p.minWeeklyVolume() / 168.0;
+            double amount = Math.floor(Math.min(Math.min(hourly, MAX_ORDER), budgetCap(cfg, buy)));
+            if (amount < 1) continue;
+            double profit = perItem * amount;
+            if (profit < cfg.minProfit) continue;
+            String n = name(p.id(), items);
+            List<String> d = List.of(
+                    "§7Buy Order bei: §f" + Fmt.coins(buy),
+                    "§7Sell Offer bei: §f" + Fmt.coins(sell),
+                    "§7Profit/Stk (nach Steuer): §a" + Fmt.coins(perItem),
+                    "§7Marge: §f" + Fmt.pct(perItem / buy * 100),
+                    "§7Volumen/h: §f" + Fmt.num(hourly) + " §8(min. aus Kauf/Verkauf)",
+                    "§7Menge (1h Volumen, Budget): §f" + Fmt.num(amount),
+                    "§7Kapital: §f" + Fmt.coins(buy * amount),
+                    "§7Profit gesamt: §a" + Fmt.coins(profit),
+                    "§8Hinweis: Orders koennen ueberboten werden.");
+            String info = Fmt.coins(perItem) + "/Stk | " + Fmt.pct(perItem / buy * 100) + " | " + Fmt.num(hourly) + "/h";
+            out.add(new FlipEntry(n, info, profit, buy * amount, profit, d, "bz " + n));
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ NPC-Flips
+
+    /** Auf dem Bazaar kaufen, an einen NPC verkaufen. */
+    public static List<FlipEntry> npcFlips(Map<String, BazaarProduct> bz, Map<String, ItemInfo> items, ModConfig cfg) {
+        List<FlipEntry> out = new ArrayList<>();
+        for (BazaarProduct p : bz.values()) {
+            ItemInfo info = items.get(p.id());
+            if (info == null || info.npcSellPrice() <= 0) continue;
+            double buy = p.buyCost(cfg.useOrders);
+            if (buy <= 0) continue;
+            double perItem = info.npcSellPrice() - buy;
+            if (perItem <= 0) continue;
+            long weekly = cfg.useOrders ? p.sellVolumeWeek() : p.buyVolumeWeek();
+            if (weekly < cfg.minWeeklyVolume) continue;
+            double hourly = weekly / 168.0;
+            double amount = Math.floor(Math.min(Math.min(hourly, MAX_ORDER), budgetCap(cfg, buy)));
+            if (amount < 1) continue;
+            double profit = perItem * amount;
+            if (profit < cfg.minProfit) continue;
+            List<String> d = List.of(
+                    "§7Bazaar-Kauf: §f" + Fmt.coins(buy) + " §8(" + priceMode(cfg) + ")",
+                    "§7NPC-Verkauf: §f" + Fmt.coins(info.npcSellPrice()),
+                    "§7Profit/Stk: §a" + Fmt.coins(perItem),
+                    "§7Volumen/h: §f" + Fmt.num(hourly),
+                    "§7Menge: §f" + Fmt.num(amount) + " §7| Kapital: §f" + Fmt.coins(buy * amount),
+                    "§7Profit gesamt: §a" + Fmt.coins(profit));
+            String row = Fmt.coins(perItem) + "/Stk | NPC " + Fmt.coins(info.npcSellPrice()) + " | " + Fmt.num(hourly) + "/h";
+            out.add(new FlipEntry(info.name(), row, profit, buy * amount, profit, d, "bz " + info.name()));
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ Auktionshaus
+
+    /** Gebuehren beim Verkauf im AH: Listing-Fee je nach Preis + 1 % Claim-Steuer ueber 1M. */
+    public static double ahFees(double price) {
+        double listing = price >= 100_000_000 ? 0.025 : price >= 10_000_000 ? 0.02 : 0.01;
+        double claim = price > 1_000_000 ? 0.01 : 0;
+        return price * (listing + claim);
+    }
+
+    /** Niedrigster BIN pro Item-Schluessel (fuer Craft-Flips). */
+    public static Map<String, Double> lowestBins(List<BinAuction> auctions) {
+        Map<String, Double> out = new HashMap<>();
+        for (BinAuction a : auctions) out.merge(a.key(), a.pricePerItem(), Math::min);
+        return out;
+    }
+
+    /** Niedrigster BIN deutlich unter dem zweitniedrigsten = Snipe-Kandidat. */
+    public static List<FlipEntry> auctionFlips(List<BinAuction> auctions, ModConfig cfg) {
+        Map<String, List<BinAuction>> byKey = new HashMap<>();
+        for (BinAuction a : auctions) byKey.computeIfAbsent(a.key(), k -> new ArrayList<>()).add(a);
+        List<FlipEntry> out = new ArrayList<>();
+        for (Map.Entry<String, List<BinAuction>> e : byKey.entrySet()) {
+            List<BinAuction> list = e.getValue();
+            if (list.size() < cfg.minAuctionCount) continue;
+            list.sort(Comparator.comparingDouble(BinAuction::pricePerItem));
+            BinAuction low = list.get(0);
+            if (low.count() != 1) continue;
+            double lowest = low.price();
+            double second = list.get(1).pricePerItem();
+            if (cfg.maxBudget > 0 && lowest > cfg.maxBudget) continue;
+            double resale = second - 1;
+            double profit = resale - ahFees(resale) - lowest;
+            if (profit < cfg.minProfit) continue;
+            // Median der guenstigsten 5 als Plausibilitaets-Check gegen manipulierte Preise
+            double median = list.get(Math.min(list.size() - 1, 2)).pricePerItem();
+            String risk = second > median * 1.5 ? "§cHoch" : list.size() >= 20 ? "§aNiedrig" : "§eMittel";
+            List<String> d = List.of(
+                    "§7Schluessel: §8" + e.getKey(),
+                    "§7Niedrigster BIN: §f" + Fmt.coins(lowest),
+                    "§7Zweitniedrigster BIN: §f" + Fmt.coins(second),
+                    "§7Gebuehren beim Weiterverkauf: §c" + Fmt.coins(ahFees(resale)),
+                    "§7Profit: §a" + Fmt.coins(profit) + " §7(" + Fmt.pct(profit / lowest * 100) + ")",
+                    "§7Aktive BINs: §f" + list.size() + " §7| Risiko: " + risk,
+                    "§8Reforge, Enchants, Gems etc. werden nicht beruecksichtigt.");
+            String info = "BIN " + Fmt.coins(lowest) + " -> " + Fmt.coins(second) + " | " + list.size() + " BINs";
+            double score = profit * Math.min(1.0, list.size() / 20.0);
+            out.add(new FlipEntry(low.displayName(), info, profit, lowest, score, d, "viewauction " + low.uuid()));
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ Craft-/Forge-Flips
+
+    public static List<FlipEntry> craftFlips(List<RecipeRepo.Recipe> recipes, Map<String, BazaarProduct> bz,
+                                             Map<String, Double> bins, Map<String, ItemInfo> items, ModConfig cfg) {
+        Map<String, FlipEntry> best = new HashMap<>();
+        for (RecipeRepo.Recipe r : recipes) {
+            double cost = 0;
+            boolean ok = true;
+            List<String> d = new ArrayList<>();
+            d.add("§7Zutaten (Bazaar):");
+            for (Map.Entry<String, Integer> in : r.inputs().entrySet()) {
+                BazaarProduct p = bz.get(in.getKey());
+                if (p == null || p.buyCost(cfg.useOrders) <= 0) { ok = false; break; }
+                double c = p.buyCost(cfg.useOrders) * in.getValue();
+                cost += c;
+                d.add("§f " + in.getValue() + "x " + name(in.getKey(), items) + " §7= §c" + Fmt.coins(c));
+            }
+            if (!ok || cost <= 0) continue;
+            if (cfg.maxBudget > 0 && cost > cfg.maxBudget) continue;
+
+            double value;
+            String where;
+            BazaarProduct outP = bz.get(r.outputId());
+            if (outP != null) {
+                if (!outP.tradeable() || outP.minWeeklyVolume() < cfg.minWeeklyVolume) continue;
+                value = outP.sellValue(cfg.useOrders) * r.outputCount() * cfg.taxFactor();
+                where = "Bazaar";
+            } else {
+                Double bin = bins.get(r.outputId());
+                if (bin == null) continue;
+                double resale = bin - 1;
+                value = (resale - ahFees(resale)) * r.outputCount();
+                where = "AH (Lowest BIN)";
+            }
+            double profit = value - cost;
+            if (profit < cfg.minProfit) continue;
+
+            String n = name(r.outputId(), items);
+            boolean forge = r.type() == RecipeRepo.Type.FORGE;
+            d.add("§7Ergebnis: §f" + r.outputCount() + "x " + n + " §7-> §a" + Fmt.coins(value) + " §8(" + where + ", nach Gebuehren)");
+            d.add("§7Kosten: §c" + Fmt.coins(cost) + " §7| Profit: §a" + Fmt.coins(profit) + " §7(" + Fmt.pct(profit / cost * 100) + ")");
+            double score = profit;
+            String extra = "";
+            if (forge && r.durationSeconds() > 0) {
+                double hours = r.durationSeconds() / 3600.0;
+                double perHour = profit / hours;
+                d.add("§7Forge-Dauer: §f" + String.format(java.util.Locale.ROOT, "%.1fh", hours) + " §7| Profit/h: §a" + Fmt.coins(perHour));
+                extra = " | " + Fmt.coins(perHour) + "/h";
+            }
+            d.add("§8Klick: Rezept anzeigen");
+            String info = (forge ? "§6Forge§7 " : "§bCraft§7 ") + "Kosten " + Fmt.coins(cost) + " | " + Fmt.pct(profit / cost * 100) + extra;
+            FlipEntry fe = new FlipEntry(n, info, profit, cost, score, d, "viewrecipe " + r.outputId());
+            best.merge(r.type() + ":" + r.outputId(), fe, (a, b) -> a.profit() >= b.profit() ? a : b);
+        }
+        return new ArrayList<>(best.values());
+    }
+}

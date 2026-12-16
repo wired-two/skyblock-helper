@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "skyblockhelper",
+  "version": "${version}",
+  "name": "Skyblock Helper",
+  "description": "Bazaar-Scanner mit Shard-Fusion-Rechner, Bazaar-, Craft-, NPC- und AH-Flips. Nur Anzeige, kein Auto-Trading.",
+  "authors": ["Big S"],
+  "icon": "assets/skyblockhelper/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.skyblockhelper.SkyblockHelper"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
